@@ -1458,6 +1458,23 @@ const REEMPLAZOS: [RegExp, string][] = [
     "Cover runs from the place of shipment to the place of destination",
   ],
   [/^La cobertura va del embarque al destino$/g, "Cover runs from shipment to destination"],
+  /* ── el seguro que arranca en el puerto cuando el multimodal recibe la carga antes (Opinión R 679) ── */
+  [
+    /^La cobertura arranca donde el documento de transporte recibe la carga$/g,
+    "Cover starts where the transport document shows receipt of the goods",
+  ],
+  [
+    /^el seguro cubre desde (.+), que es el puerto de carga, y el documento de transporte recibe la carga antes, en (.+); el crédito nombra (.+) como lugar de embarque: si ese es el lugar de toma a cargo que el crédito indica, la cobertura cumple, y si el crédito admite la toma a cargo en otro lugar, el tramo de (.+) a (.+) queda sin cubrir \(Opinión R 679 de la ICC\)\. Verificar$/g,
+    "the insurance covers from $1, which is the port of loading, and the transport document shows earlier receipt of the goods at $2; the credit names $3 as the place of shipment: if that is the place of taking in charge the credit states, the cover complies, and if the credit allows taking in charge elsewhere, the leg from $4 to $5 is left uncovered (ICC Opinion R 679). To be checked",
+  ],
+  [
+    /^el seguro cubre desde (.+), que es el puerto de carga, y el documento de transporte recibe la carga antes, en (.+): el tramo de (.+) a (.+) queda sin cubrir, y el seguro tiene que cubrir desde el lugar de toma a cargo que evidencia el documento multimodal \(Opinión R 679 de la ICC\)$/g,
+    "the insurance covers from $1, which is the port of loading, and the transport document shows earlier receipt of the goods at $2: the leg from $3 to $4 is left uncovered, and the insurance must cover from the place of taking in charge evidenced by the multimodal transport document (ICC Opinion R 679)",
+  ],
+  [
+    /^el seguro cubre desde (.+) y el documento de transporte recibe la carga en (.+)$/g,
+    "the insurance covers from $1 and the transport document shows receipt of the goods at $2",
+  ],
   [/^el tramo cubierto$/g, "the stretch covered"],
   [
     /^El crédito expresa la cantidad en bultos: no corre la tolerancia del 5 %$/g,
