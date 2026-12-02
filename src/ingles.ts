@@ -2780,6 +2780,19 @@ const REEMPLAZOS: [RegExp, string][] = [
   [/\bquedan (\d+) días\b/g, "$1 days left"],
   [/\bvenció hace (\d+) días\b/g, "expired $1 days ago"],
   [/\b(\d+) días después del vencimiento\b/g, "$1 days after expiry"],
+  /* R 832 / R 572: la fecha de embarque cargada contra la de la anotación de a bordo */
+  [
+    /^Plazo de presentación: la fecha de embarque cargada no es la de la anotación de a bordo$/g,
+    "Period for presentation: the date of shipment entered is not the one in the on board notation",
+  ],
+  [
+    /^se cargó (\S+) como fecha de embarque → límite (\S+), y la anotación de a bordo del conocimiento dice (\S+) → límite (\S+): contada desde la anotación, la presentación está en plazo, y contada desde la fecha cargada no\. La fecha de la anotación de a bordo es la de embarque aunque el documento tenga otra de emisión \(UCP 600 20 a ii; Opiniones R 572 y R 832 de la ICC\)\. Verificar cuál corresponde$/g,
+    "$1 was entered as the date of shipment → limit $2, and the on board notation on the bill of lading reads $3 → limit $4: counted from the notation the presentation is in time, and counted from the date entered it is not. The date of the on board notation is the date of shipment even where the document bears a different date of issuance (UCP 600 20 (a) (ii); ICC Opinions R 572 and R 832). Check which one applies",
+  ],
+  [
+    /^se cargó (\S+) como fecha de embarque → límite (\S+), y la anotación de a bordo del conocimiento dice (\S+) → límite (\S+): contada desde la anotación, la presentación queda fuera de plazo, y contada desde la fecha cargada sí\. La fecha de la anotación de a bordo es la de embarque aunque el documento tenga otra de emisión \(UCP 600 20 a ii; Opiniones R 572 y R 832 de la ICC\)\. Verificar cuál corresponde$/g,
+    "$1 was entered as the date of shipment → limit $2, and the on board notation on the bill of lading reads $3 → limit $4: counted from the notation the presentation is out of time, and counted from the date entered it is in time. The date of the on board notation is the date of shipment even where the document bears a different date of issuance (UCP 600 20 (a) (ii); ICC Opinions R 572 and R 832). Check which one applies",
+  ],
   [/^BL (\S+) → límite /g, "B/L $1 → limit "],
 
   // ── los avisos de cómo se leyó una cifra (numeros.ts) ──

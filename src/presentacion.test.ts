@@ -364,6 +364,66 @@ describe("precheckPresentacion — el paquete real del caso CSU2025099", () => {
       expect(r?.evidencia).toMatch(/presentada/);
     });
 
+    /*
+     * **La fecha de embarque cargada contra la que el conocimiento trae en su anotación (R 832 y R 572).**
+     *
+     * El plazo cuenta desde `op.blReal`, que escribe una persona. La Opinión R 832 es un banco que contó
+     * desde la fecha de emisión —anterior— y rechazó por tardía una presentación que desde la casilla de a
+     * bordo estaba en plazo; y al revés, una fecha cargada anterior a la anotación da por buena una
+     * presentación tardía. El motor no decía nada en ninguna de las dos.
+     *
+     * El 48 son 21 días. Con la anotación del 08-abr el límite es el 29-abr; con el 01-abr, el 22-abr.
+     */
+    describe("la fecha cargada contra la anotación de a bordo (R 832 y R 572)", () => {
+      const con = (blReal: string, onBoard: string, presentadaEl: Date) =>
+        precheckPresentacion({
+          lc,
+          docs: docs.map((d) =>
+            d.tipo === "BL" ? { ...d, campos: { ...d.campos, onBoard: { valor: onBoard, confianza: 1 } } } : d,
+          ),
+          op: { ...OP, blReal },
+          empresaRazonSocial: "CEREALSUR S.A.",
+          presentadaEl,
+          hoy: presentadaEl,
+        }).reglas.filter((x) => x.id === "plazo");
+      const enIngles = (t: string) => quedaEspanol(textoEnIngles(t));
+
+      it("se cargó la de emisión y por ella sale tardía, pero desde la anotación está en plazo: a verificar", () => {
+        const [r, ...resto] = con("01-abr-25", "SHIPPED ON BOARD DATE: 08-APR-2025", new Date(2025, 3, 25));
+        expect(resto).toEqual([]);
+        expect(r?.estado).toBe("ATENCION");
+        expect(r?.evidencia).toContain("contada desde la anotación, la presentación está en plazo");
+        expect(r?.evidencia).toContain("R 572 y R 832");
+        expect(enIngles(r?.evidencia ?? ""), textoEnIngles(r?.evidencia ?? "")).toBeNull();
+        expect(enIngles(r?.regla ?? ""), textoEnIngles(r?.regla ?? "")).toBeNull();
+      });
+
+      it("y al revés: la cargada la da por buena y desde la anotación queda fuera", () => {
+        const [r] = con("08-abr-25", "SHIPPED ON BOARD 01-APR-2025", new Date(2025, 3, 25));
+        expect(r?.estado).toBe("ATENCION");
+        expect(r?.evidencia).toContain("contada desde la anotación, la presentación queda fuera de plazo");
+        expect(enIngles(r?.evidencia ?? ""), textoEnIngles(r?.evidencia ?? "")).toBeNull();
+      });
+
+      it("dos fechas distintas que no cambian el veredicto no son un aviso", () => {
+        expect(con("06-abr-25", "SHIPPED ON BOARD 08-APR-2025", new Date(2025, 3, 20))[0]?.estado).toBe("OK");
+        expect(con("06-abr-25", "SHIPPED ON BOARD 08-APR-2025", new Date(2025, 4, 10))[0]?.estado).toBe("DISCREPANCIA");
+      });
+
+      it("con dos fechas en la anotación no se elige una: cuál manda es lo que no se sabe (R 459, R 350)", () => {
+        const [r] = con(
+          "01-abr-25",
+          "SHIPPED ON BOARD FEEDER 01-APR-2025 · SHIPPED ON BOARD OCEAN VESSEL 08-APR-2025",
+          new Date(2025, 3, 25),
+        );
+        expect(r?.estado).toBe("DISCREPANCIA");
+      });
+
+      it("y la anotación sin fecha no dice nada", () => {
+        expect(con("01-abr-25", "SHIPPED ON BOARD", new Date(2025, 3, 25))[0]?.estado).toBe("DISCREPANCIA");
+      });
+    });
+
     it("presentada el 2-may: ahí sí llegó tarde", () => {
       expect(conFechas(new Date(2025, 4, 2), new Date(2025, 4, 2))?.estado).toBe("DISCREPANCIA");
       /* y sigue siendo tarde aunque se examine el mismo día del límite */
