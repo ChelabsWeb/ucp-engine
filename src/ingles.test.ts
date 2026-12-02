@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CamposDoc, TipoDocExterno } from "./consistencia";
 import { examinarPresentacion } from "./examen";
 import { contextoDesdeSwift, DOCUMENTOS_CSU2025099, parseMT700, SWIFT_CSU2025099 } from "./index";
-import { manualEnIngles, quedaEspanol, reglaEnIngles, textoEnIngles } from "./ingles";
+import { fuenteEnIngles, manualEnIngles, quedaEspanol, reglaEnIngles, textoEnIngles } from "./ingles";
 import { ejemplaresDe } from "./presentacion";
 
 /**
@@ -459,5 +459,61 @@ describe("los números y las fechas del hallazgo, en inglés", () => {
     expect(en).toContain('"FRANCO DE PORT - ZARAGOZA"');
     expect(en).not.toContain("que no está entre las formas");
     expect(en).not.toContain("verifica a mano");
+  });
+});
+
+describe("«presentada» y «Presentado», que quedaban en castellano (recorrida de pantalla del 2-dic-2026)", () => {
+  /*
+   * La evidencia del plazo con fecha de recibida —la regla que más se ve— terminaba «· presentada
+   * 2/12/2026» en la mesa en inglés, y la de una línea del 46A con su documento en el paquete empezaba
+   * «Presentado (…)». Ningún control las veía porque `quedaEspanol` no tenía la palabra.
+   */
+  const PLAZO = [
+    "BL 08-nov-2026 → límite 30/11/2026 · presentada 2/12/2026",
+    "BL 08-nov-2026 → límite 30/11/2026 · presentada 2/12/2026 — el límite caía en un día en que el banco está cerrado y se corre al primer día hábil siguiente (art. 29 a)",
+    "BL 08-nov-2026 → el campo 48 fija el plazo hasta el vencimiento, 30/11/2026 · presentada 2/12/2026 — un campo 48 así desplaza los 21 días del artículo 14 (c) (Deutsche Bank v CIMB, Commercial Court de Inglaterra); la ICC nunca contestó este punto",
+    "el campo 48 cuenta desde la fecha del conocimiento, 1/11/2026, y no desde el a bordo → límite 30/11/2026 · presentada 2/12/2026 — así lo resolvió Fortis Bank v Indian Overseas Bank (Court of Appeal de Inglaterra)",
+  ];
+
+  it("las cuatro evidencias del plazo con fecha de recibida salen enteras", () => {
+    for (const texto of PLAZO) {
+      const en = textoEnIngles(texto);
+      expect(en, texto).toContain(" · presented 2/12/2026");
+      expect(quedaEspanol(en), en).toBeNull();
+    }
+    expect(textoEnIngles(PLAZO[2] ?? "")).toMatch(/^B\/L 08-Nov-2026 → field 48 stipulates/);
+  });
+
+  it("el documento del 46A que está en el paquete", () => {
+    expect(textoEnIngles("Presentado (FUMIGATION CERTIFICATE.) · sin indicación de cantidad")).toMatch(
+      /^Presented \(FUMIGATION CERTIFICATE\.\) · /,
+    );
+  });
+
+  it("y el control ve la palabra, que es lo que faltaba", () => {
+    expect(quedaEspanol("B/L 08-Nov-2026 → limit 30/11/2026 · presentada 2/12/2026")).not.toBeNull();
+    expect(quedaEspanol("Presentado (WEIGHT NOTE) · 3 required")).not.toBeNull();
+  });
+});
+
+describe("las fuentes de los hallazgos, en inglés", () => {
+  it("«Opinión», «Laudo DOCDEX» y «consideración preliminar» no quedan en castellano", () => {
+    const pares: [string, string][] = [
+      ["UCP 600 28f-iii · Opinión R 679", "UCP 600 28f-iii · ICC Opinion R 679"],
+      ["46A · Opinión R 531", "46A · ICC Opinion R 531"],
+      ["ISBP 745 A6 · Laudo DOCDEX 330", "ISBP 745 A6 · DOCDEX Decision 330"],
+      [
+        "ISBP 821, consideración preliminar viii · Laudo DOCDEX 329",
+        "ISBP 821, preliminary consideration viii · DOCDEX Decision 329",
+      ],
+      ["ISBP 821 E27 · Opinión TA 957rev", "ISBP 821 E27 · ICC Opinion TA 957rev"],
+      ["UCP 600 3 y 17b", "UCP 600 3 and 17b"],
+      ["ISBP, principios generales", "ISBP, general principles"],
+    ];
+    for (const [es, en] of pares) expect(fuenteEnIngles(es), es).toBe(en);
+  });
+
+  it("y una fuente que ya es una clave queda como está", () => {
+    for (const f of ["UCP 600 14d", "48", "46A+3", "ISBP 821 C8"]) expect(fuenteEnIngles(f)).toBe(f);
   });
 });
