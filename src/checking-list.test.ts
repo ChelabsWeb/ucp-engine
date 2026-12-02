@@ -361,6 +361,29 @@ describe("el motivo de rechazo dice la discrepancia, no la exigencia", () => {
     expect(a.texto).not.toMatch(/^\s*\d+\. Bill of lading marked FREIGHT PREPAID$/m);
   });
 
+  it("el aviso no le da consejos al beneficiario: el cruce entre documentos va sin su evidencia", () => {
+    const conCruce = {
+      ...conDiscrepancias,
+      reglas: [
+        r(
+          "x-tipoBulto",
+          'Package type: commercial invoice says "BAGS", bill of lading says "CARTONS"',
+          "Los documentos del mismo embarque no deben contradecirse (UCP 600 art. 14(d)). Unificar el tipo de bulto antes de presentar.",
+          "DISCREPANCIA",
+          "UCP 600 14d",
+        ),
+      ],
+    } as unknown as ResultadoExamen;
+    const a = avisoDeRechazo(lc, conCruce, {
+      fechaPresentacion: dia(2025, 4, 10),
+      destino: "DEVUELVE",
+      hoy: dia(2025, 4, 14),
+    })!;
+    expect(a.texto).toContain(' 1. Conflicting data: Package type: commercial invoice says "BAGS"');
+    expect(a.texto).not.toMatch(/before presenting|antes de presentar/);
+    expect(a.texto).toContain("(UCP 600 14d)");
+  });
+
   it("y el 77J de un MT734 armado con los motivos no afirma que la presentación cumple", () => {
     const motivos = [
       r(

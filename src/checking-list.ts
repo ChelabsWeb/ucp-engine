@@ -308,10 +308,15 @@ export function avisoDeRechazo(
   // ii) cada discrepancia por la que rechaza
   motivos.forEach((m, i) => {
     // El motivo y no el título de la regla: el título es la exigencia, y solo afirmaría que cumple.
-    for (const [k, l] of envolver(motivoDeRechazo(m.cruda, { conHechos: false }), 92).entries()) {
+    const motivo = motivoDeRechazo(m.cruda, { conHechos: false });
+    const esCruce = motivo.startsWith("Conflicting data: ");
+    for (const [k, l] of envolver(motivo, 92).entries()) {
       linea(k === 0 ? `${String(i + 1).padStart(2, " ")}. ${l}` : `    ${l}`);
     }
-    if (m.evidencia) linea(`    ${m.evidencia}`);
+    /* La evidencia de un cruce entre documentos es un consejo al beneficiario —«Align the description of
+       the packages before presenting»—, que sirve en la mesa y no va en un aviso que firma un banco: el
+       hecho ya está entero en el motivo. */
+    if (m.evidencia && !esCruce) linea(`    ${m.evidencia}`);
     linea(`    (${m.fuente})`);
   });
   linea();
