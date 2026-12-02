@@ -452,6 +452,26 @@ describe("una cláusula que deja deducir del cobro (laudo DOCDEX 212)", () => {
     ).toEqual([]);
   });
 
+  /*
+   * Y el aviso dice lo que esa cláusula es. Salía con el texto y la cita de la del laudo 212 —«deja deducir
+   * lo que el ordenante reclame», «against the spirit of UCP 500»—, que es otra cláusula y otro panel.
+   */
+  it("la cláusula penal cita el laudo 385 y no le atribuye la frase del 212", () => {
+    const r = revisarCredito(conCondiciones(PENAL)).find((o) => o.id.startsWith("emision-deduccion"));
+    expect(r?.fuente).toContain("DOCDEX 385");
+    expect(r?.que).toContain("penalidad");
+    expect(r?.sugerencia).not.toContain("against the spirit");
+  });
+
+  it("y la del reclamo del ordenante sigue citando el 212, aunque nombre una penalidad", () => {
+    const r = revisarCredito(conCondiciones(CLAUSULA)).find((o) => o.id.startsWith("emision-deduccion"));
+    expect(r?.que).toContain("lo que el ordenante reclame");
+    const mixta = "THE APPLICANT MAY INSTRUCT THE ISSUING BANK TO DEDUCT ANY PENALTY CLAIM FROM THE PAYMENT.";
+    expect(revisarCredito(conCondiciones(mixta)).find((o) => o.id.startsWith("emision-deduccion"))?.fuente).toContain(
+      "DOCDEX 212",
+    );
+  });
+
   it("y la misma cláusula con «invoice value» da lo mismo: no dependía de la palabra", () => {
     const conFactura = PENAL.replace("THE VALUE OF THE GOODS", "THE INVOICE VALUE");
     expect(revisarCredito(conCondiciones(conFactura)).find((o) => o.id.startsWith("emision-deduccion"))?.gravedad).toBe(

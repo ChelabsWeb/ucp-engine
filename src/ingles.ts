@@ -2607,6 +2607,14 @@ const REEMPLAZOS: [RegExp, string][] = [
     ", which is none of the indications in paragraph E27 (b)",
   ],
   [
+    /^El crédito descuenta del pago una penalidad, así que el beneficiario puede cobrar de menos o no cobrar nada$/g,
+    "The credit deducts a penalty from the payment, so the beneficiary may be paid less or nothing at all",
+  ],
+  [
+    /^leerla antes de aceptar el crédito y, si no se acepta, pedir la enmienda: el panel del laudo DOCDEX 385 la hizo valer —no es una condición no documentaria cuando se engancha a un dato de un documento exigido, como la fecha de embarque— y resolvió que descontarla no necesita la aprobación del beneficiario\. En ese expediente el ordenante dispensó las discrepancias y el emisor igual no pagó nada$/g,
+    "read it before accepting the credit and, if it is not acceptable, ask for an amendment: the panel in DOCDEX decision 385 gave it effect — it is not a non-documentary condition where it can be linked to data in a stipulated document, such as the date of shipment — and held that deducting it does not require the beneficiary's approval. In that case the applicant waived the discrepancies and the issuing bank still paid nothing",
+  ],
+  [
     /^El crédito deja deducir del cobro lo que el ordenante reclame, así que una presentación conforme puede no cobrarse entera$/g,
     "The credit allows whatever the applicant claims to be deducted from the proceeds, so a complying presentation may not be paid in full",
   ],

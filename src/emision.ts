@@ -144,6 +144,23 @@ function deduceDelCobro(c: string): boolean {
   return DEDUCE_RECLAMO.test(c) || RECLAMO_SE_DEDUCE.test(c) || DEDUCE_POR_EL_ORDENANTE.test(c);
 }
 
+/**
+ * ¿Lo que se deduce es una **penalidad** y no un reclamo del ordenante?
+ *
+ * Las dos entran por `deduceDelCobro` y no son la misma cláusula ni las resolvió el mismo panel. La del
+ * laudo DOCDEX 212 deja deducir «the claim amount» por instrucción del ordenante —un importe que nadie
+ * conoce al emitir— y es la que el panel llama «against the spirit of UCP 500». La del laudo DOCDEX 385
+ * es una penalidad **fija** por embarque tardío, que se calcula desde la fecha de a bordo.
+ *
+ * El aviso decía lo mismo para las dos, con el texto y la cita de la primera: sobre una cláusula penal
+ * el motor afirmaba que el crédito «deja deducir lo que el ordenante reclame» y le atribuía al panel una
+ * frase que es de otro laudo. Lo encontró atar la regla al marcador, que obliga a leer el aviso al lado
+ * de la cita.
+ */
+function esPenalidad(c: string): boolean {
+  return /\bpenalt/i.test(c) && !/\bclaim/i.test(c) && !DEDUCE_POR_EL_ORDENANTE.test(c);
+}
+
 /** Frases que la práctica manda descartar porque no significan nada. */
 const SIN_SIGNIFICADO = [
   {
@@ -873,7 +890,18 @@ export function revisarCredito(p: LcSwift): Observacion[] {
         ),
       );
     }
-    if (deduceDelCobro(c)) {
+    if (deduceDelCobro(c) && esPenalidad(c)) {
+      out.push(
+        obs(
+          `emision-deduccion-${i}`,
+          "CONFLICTO",
+          "Laudo DOCDEX 385 · Opinión ICC R212",
+          "El crédito descuenta del pago una penalidad, así que el beneficiario puede cobrar de menos o no cobrar nada",
+          `47A+${i + 1}`,
+          "leerla antes de aceptar el crédito y, si no se acepta, pedir la enmienda: el panel del laudo DOCDEX 385 la hizo valer —no es una condición no documentaria cuando se engancha a un dato de un documento exigido, como la fecha de embarque— y resolvió que descontarla no necesita la aprobación del beneficiario. En ese expediente el ordenante dispensó las discrepancias y el emisor igual no pagó nada",
+        ),
+      );
+    } else if (deduceDelCobro(c)) {
       out.push(
         obs(
           `emision-deduccion-${i}`,
