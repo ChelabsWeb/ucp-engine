@@ -198,6 +198,15 @@ export interface CamposDoc {
   /* documento de transporte (UCP 600 arts. 20, 26, 27) */
   onBoard?: CampoDoc; // "SHIPPED ON BOARD 08-APR-2025"
   buque?: CampoDoc; // "STELLA AUSTRAL" — o "INTENDED VESSEL …"
+  /**
+   * La casilla «Pre-carriage by»: el buque —o el medio— que lleva la carga **hasta** el puerto de carga.
+   *
+   * Es el campo que cuatro Opiniones pidieron y que el esquema no tenía: R 453 y R 570 (dos buques y una
+   * anotación que no dice a cuál se refiere), R 350 y TA 858rev (la anotación que nombra el de
+   * pre-acarreo) y TA 743rev (la que da cuenta del oceánico). Sin él el motor veía un conocimiento con
+   * un solo buque, y para ese papel no decir nada era lo correcto. Lo lee `ucp-20a-ii-buque`.
+   */
+  preAcarreo?: CampoDoc; // "FEEDER STAR V.12" / "TRUCK"
   charterParty?: CampoDoc; // indicación de estar sujeto a contrato de fletamento
   onDeck?: CampoDoc; // "SHIPPED ON DECK" / "may be carried on deck"
   /**
@@ -859,6 +868,7 @@ export const SCHEMA_DOC = {
     hsCode: campoSchema,
     onBoard: campoSchema,
     buque: campoSchema,
+    preAcarreo: campoSchema,
     charterParty: campoSchema,
     onDeck: campoSchema,
     endoso: campoSchema,
@@ -967,6 +977,8 @@ export const PROMPT_DOC =
   "se lo examina, así que copialo del encabezado sin interpretar. " +
   "tipoTransporte = el medio, si el documento lo dice ('MARITIMO', 'AEREO', 'CARRETERO', 'MULTIMODAL'). " +
   "buque = el nombre del barco y su viaje, como figura ('MSC AMALFI V.247W'). " +
+  "preAcarreo = lo que dice el casillero 'PRE-CARRIAGE BY' de un conocimiento, tal cual: otro buque o un medio ('TRUCK', 'RAIL'); " +
+  "vacío si el casillero está en blanco o no existe, y nunca el buque oceánico. " +
   "charterParty = la mención de fletamento si existe ('CHARTER PARTY', 'FREIGHT PAYABLE AS PER CHARTER PARTY'), vacío si no aparece. " +
   "precioUnitario = en una factura, el precio por unidad con su unidad ('USD 950,00 PER MT'): es lo que " +
   "permite recalcular la cantidad cuando el total y la cantidad no cierran. " +
@@ -2576,6 +2588,13 @@ export const CAMPOS_POR_TIPO: Record<TipoDocExterno, (keyof CamposDoc)[]> = {
      */
     "direccionConsignatario",
     "direccionNotify",
+    /*
+     * El vigesimonoveno (2-dic-2026): la casilla **«Pre-carriage by»**, que es el hueco que las Opiniones
+     * R 453 y R 570 dejaron declarado —«In stating two vessels, the bill of lading does not meet the
+     * requirements … The on board notation should include the name of the vessel»—. Entra sin sacar a
+     * nadie: veintinueve campos son dos tandas, igual que veintiocho.
+     */
+    "preAcarreo",
   ],
   LC: [
     "exportador",

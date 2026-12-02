@@ -42,6 +42,8 @@ export const PROMPT_EXAMEN =
   "This decides which article the document is examined under, so transcribe the heading and do not interpret it.\n" +
   "- onBoard: the on board notation in full, e.g. 'SHIPPED ON BOARD 08-APR-2025'. If the wording is pre-printed with no separate notation, transcribe the pre-printed wording.\n" +
   "- buque: the vessel name, including any qualifier such as 'INTENDED VESSEL'.\n" +
+  "- preAcarreo: the content of the 'PRE-CARRIAGE BY' box of a bill of lading, verbatim — another vessel, or a means of conveyance such as 'TRUCK' or 'RAIL'. " +
+  "Leave it empty if the box is blank or the form has no such box, and never put the ocean vessel here.\n" +
   "- charterParty: any indication that the document is subject to a charter party. Leave empty if there is none.\n" +
   "- onDeck: any clause about the goods being carried on deck — 'shipped on deck' and 'may be carried on deck' are different things, so keep the verb exactly as printed. " +
   "Transcribe only the sentence that mentions the deck, not the whole paragraph of terms around it: at most about 250 characters, cut at the end of the sentence or clause and never before the words that say whether the goods ARE on deck or MAY be carried there.\n" +

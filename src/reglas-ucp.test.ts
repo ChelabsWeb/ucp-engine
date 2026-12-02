@@ -3262,6 +3262,79 @@ describe("el buque de la anotación de a bordo (R 350 contra TA 743rev)", () => 
     expect(buscar(conAnotacion("SHIPPED ON BOARD 20-AUG-2026", "STELLA AUSTRAL"), "ucp-20a-ii-buque")).toBeUndefined();
   });
 
+  /*
+   * **Con la casilla «Pre-carriage by» leída, las Opiniones dejan de depender de lo que sobra.**
+   *
+   * R 453 y R 570: pre-acarreo por un buque, oceánico otro, y una anotación que no nombra ninguno — *«In
+   * stating two vessels, the bill of lading does not meet the requirements … The on board notation should
+   * include the name of the vessel to which the on board notation refers»*. El motor no emitía nada: para
+   * un papel con un solo buque, la anotación corriente está bien.
+   */
+  describe("la casilla de pre-acarreo (R 453 / R 570, R 350 / TA 858rev, R 644 / R 755)", () => {
+    const conPre = (onBoard: string, preAcarreo: string, buque = "OCEAN PEARL") => {
+      const [bl] = conAnotacion(onBoard, buque);
+      return buscar([{ ...bl, campos: { ...bl.campos, preAcarreo: campo(preAcarreo) } }], "ucp-20a-ii-buque");
+    };
+    const enIngles = (r: ReturnType<typeof conPre>) => textoEnIngles(r?.evidencia ?? "");
+
+    it("dos buques y una anotación que no nombra ninguno: discrepancia (R 453 y R 570)", () => {
+      const r = conPre("SHIPPED ON BOARD 20-AUG-2026", "FEEDER STAR");
+      expect(r?.estado).toBe("DISCREPANCIA");
+      expect(r?.evidencia).toContain('pre-acarreo por "FEEDER STAR" y oceánico "OCEAN PEARL"');
+      expect(r?.evidencia).toContain("R 453 y R 570");
+      expect(quedaEspanol(enIngles(r)), enIngles(r)).toBeNull();
+    });
+
+    it("la anotación nombra el de pre-acarreo: discrepancia, sin necesidad del «MV» (R 350 y TA 858rev)", () => {
+      const r = conPre("SHIPPED ON BOARD FEEDER STAR 20-AUG-2026", "FEEDER STAR");
+      expect(r?.estado).toBe("DISCREPANCIA");
+      expect(r?.evidencia).toContain("nombra al buque de pre-acarreo");
+      expect(quedaEspanol(enIngles(r)), enIngles(r)).toBeNull();
+    });
+
+    it("la anotación nombra el oceánico: cumple, aunque nombre también al otro (TA 743rev)", () => {
+      expect(conPre("SHIPPED ON BOARD OCEAN PEARL AT MONTEVIDEO 20-AUG-2026", "FEEDER STAR")?.estado).toBe("OK");
+      expect(
+        conPre("PRE-CARRIAGE FEEDER STAR · SHIPPED ON BOARD OCEAN PEARL AT MONTEVIDEO 20-AUG-2026", "FEEDER STAR")
+          ?.estado,
+      ).toBe("OK");
+    });
+
+    it("el pre-acarreo por camión no es un segundo buque: va a verificar, con lo que hay que mirar (R 644 y R 755)", () => {
+      const r = conPre("SHIPPED ON BOARD 20-AUG-2026", "TRUCK");
+      expect(r?.estado).toBe("ATENCION");
+      expect(r?.evidencia).toContain("y no sobre el pre-acarreo");
+      expect(quedaEspanol(enIngles(r)), enIngles(r)).toBeNull();
+    });
+
+    it("la casilla en blanco, con una raya o con el mismo buque no dice nada", () => {
+      for (const vacio of ["", "-", "N/A", "NIL", "NONE", "NO", "NOT APPLICABLE", "OCEAN PEARL"]) {
+        expect(conPre("SHIPPED ON BOARD 20-AUG-2026", vacio), vacio).toBeUndefined();
+      }
+    });
+
+    it("y con «intended vessel» manda la otra rama del inciso", () => {
+      expect(conPre("SHIPPED ON BOARD 20-AUG-2026", "FEEDER STAR", "INTENDED VESSEL OCEAN PEARL")).toBeUndefined();
+    });
+  });
+
+  /*
+   * **La leyenda preimpresa de un conocimiento «shipped» no nombra ningún buque (Opinión R 832).** Es la
+   * del caso —«SHIPPED, as far as ascertained by reasonable means of checking, in apparent good order and
+   * condition unless otherwise stated herein»— con la fecha en la casilla «Shipped on Board Date». El
+   * aviso pedía verificar si «ASCERTAINED», «REASONABLE», «MEANS»… eran un buque de pre-acarreo.
+   */
+  it("la leyenda preimpresa «shipped … in apparent good order» no emite nada (R 832)", () => {
+    const r = buscar(
+      conAnotacion(
+        "SHIPPED, AS FAR AS ASCERTAINED BY REASONABLE MEANS OF CHECKING, IN APPARENT GOOD ORDER AND CONDITION UNLESS OTHERWISE STATED HEREIN · SHIPPED ON BOARD DATE: 20-AUG-2026",
+        "STELLA AUSTRAL",
+      ),
+      "ucp-20a-ii-buque",
+    );
+    expect(r).toBeUndefined();
+  });
+
   it("y con «intended vessel» tampoco: ahí manda la otra rama del inciso", () => {
     expect(
       buscar(conAnotacion("SHIPPED ON BOARD UNI-PROMOTE ON 20-AUG-2026", "INTENDED VESSEL STELLA"), "ucp-20a-ii-buque"),
