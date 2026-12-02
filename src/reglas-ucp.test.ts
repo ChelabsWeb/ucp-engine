@@ -1999,7 +1999,7 @@ describe("el documento de seguro (UCP 600 art. 28), lo que el artículo sí dice
     });
 
     it("si el campo trae una cláusula con fecha y no un lugar, calla", () => {
-      expect(cruce("COVER EFFECTIVE FROM 01-APR-2025 NEW YORK")).toBeUndefined();
+      expect(cruce("COVER EFFECTIVE FROM 01-APR-2025 NEW YORK USA")).toBeUndefined();
     });
 
     it("los tres estados salen enteros en inglés", () => {
