@@ -1798,6 +1798,73 @@ describe("ejemplares: cuántos originales y copias llegaron (laudo DOCDEX 250)",
     expect(con({})).toBeUndefined();
   });
 
+  /*
+   * **«IN ORIGINAL AND DUPLICATE» (Opinión R 841 / TA 784rev).**
+   *
+   * La línea nombra un original y no trae número, así que se leía «sin cantidad indicada» y la regla pedía
+   * un ejemplar: presentar un solo original pasaba. La Opinión dice que son dos, y que el segundo puede
+   * ser una copia — *«The presentation may consist of two original insurance policies or one original and
+   * one copy (duplicate)»*.
+   */
+  describe("«in original and duplicate» son dos ejemplares (Opinión R 841)", () => {
+    const LINEA = "1. SIGNED COMMERCIAL INVOICE IN ORIGINAL AND DUPLICATE";
+    const cuenta = (originales: string, copias: string) =>
+      con({ exigidos: [LINEA], condiciones: [], originales, copias })?.estado;
+
+    it("la línea se lee como un original y una copia", () => {
+      for (const l of [
+        "INSURANCE POLICY IN ORIGINAL AND DUPLICATE",
+        "INSURANCE POLICY FOR 110 PCT OF INVOICE VALUE IN ORIGINAL AND\nDUPLICATE".replace("\n", " "),
+        "INSURANCE POLICY IN ONE ORIGINAL AND ONE DUPLICATE",
+        "ORIGINAL PLUS DUPLICATE OF THE INSURANCE POLICY",
+      ]) {
+        expect(ejemplaresDe(l), l).toMatchObject({ originales: 1, copias: 1 });
+      }
+    });
+    it("un original y una copia cumplen", () => expect(cuenta("1", "1")).toBe("OK"));
+    it("dos originales cumplen", () => expect(cuenta("2", "0")).toBe("OK"));
+    it("un original solo no alcanza", () => expect(cuenta("1", "0")).toBe("DISCREPANCIA"));
+    it("y «in 2 originals» sigue pidiendo dos originales: una copia no los reemplaza", () => {
+      const dos = "1. SIGNED COMMERCIAL INVOICE IN 2 ORIGINALS";
+      expect(con({ exigidos: [dos], condiciones: [], originales: "1", copias: "1" })?.estado).toBe("DISCREPANCIA");
+      expect(con({ exigidos: [dos], condiciones: [], originales: "2", copias: "0" })?.estado).toBe("OK");
+    });
+    /*
+     * Escenario E de la misma Opinión: el «juego completo» de un seguro no se cuenta como el de un
+     * conocimiento. El motor no tiene campo para lo que la póliza declara, así que sigue a verificar —
+     * pero la evidencia dice qué se verifica, y eso es lo que esta aserción mide.
+     */
+    it("el juego completo de un seguro va a verificar diciendo qué: el papel no tiene que declarar cuántos", () => {
+      const r = precheckPresentacion({
+        lc: { ...lc, documentosExigidos: ["1. FULL SET INSURANCE POLICY FOR 110 PCT OF INVOICE VALUE"] },
+        docs: [],
+        otros: [{ exigencia: "INSURANCE", campos: { ...PACKING, originalesPresentados: campo("2", 1) } }],
+        op: OP,
+        empresaRazonSocial: "CEREALSUR S.A.",
+        hoy: HOY,
+      }).reglas.find((x) => x.id === "46A+1-ejemplares");
+      expect(r?.estado).toBe("ATENCION");
+      expect(r?.evidencia).toContain("los presentados son el juego completo (Opinión R 841 de la ICC)");
+      expect(quedaEspanol(textoEnIngles(r?.evidencia ?? "")), textoEnIngles(r?.evidencia ?? "")).toBeNull();
+    });
+    it("y el de un conocimiento sigue diciendo lo suyo", () => {
+      const r = con({
+        exigidos: ["1. FULL SET OF BILLS OF LADING"],
+        condiciones: [],
+        originales: "2",
+        tipo: "BL",
+        extra: { juegoOriginales: campo("", 0) },
+      });
+      expect(r?.evidencia).toContain("no se leyó cuántos originales se emitieron");
+      expect(r?.evidencia).not.toContain("R 841");
+    });
+    it("los frenos de siempre no cambian: el juego completo y el duplicado ferroviario", () => {
+      expect(ejemplaresDe("FULL SET OF (3/3) ORIGINAL BILLS OF LADING").originales).toBe(3);
+      expect(ejemplaresDe("DUPLICATE OF RAIL WAYBILL DULY STAMPED").copias).toBeNull();
+      expect(ejemplaresDe("INVOICE IN 3 ORIGINALS AND DUPLICATE").originales).toBe(3);
+    });
+  });
+
   it("el caso del laudo: tres originales y una copia donde el crédito pide seis ejemplares", () => {
     const r = con({ originales: "3", copias: "1" });
     expect(r?.estado).toBe("DISCREPANCIA");
