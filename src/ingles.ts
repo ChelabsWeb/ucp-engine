@@ -725,6 +725,14 @@ const REEMPLAZOS: [RegExp, string][] = [
     "the supplier may ship in parts and collect on each, and those shipments cannot be presented under the first credit",
   ],
   [/^Práctica bancaria$/g, "Banking practice"],
+  /*
+   * Las fuentes de las verificaciones manuales, que en la mesa en inglés salían a medias: «UCP 600 3 y
+   * 17b», «ISBP, principios generales», «47A · laudo DOCDEX 249». Se vio recorriendo la pantalla.
+   */
+  [/^UCP 600 3 y 17b$/g, "UCP 600 3 and 17b"],
+  [/^UCP 600 17b y 17c$/g, "UCP 600 17b and 17c"],
+  [/^ISBP, principios generales$/g, "ISBP, general principles"],
+  [/^47A · laudo DOCDEX 249$/g, "47A · DOCDEX Decision 249"],
   // ── art. 13: el reembolso entre bancos ──
   [
     /^El crédito nombra un banco reembolsador y no dice si el reembolso se sujeta a las URR$/g,
@@ -3046,7 +3054,7 @@ export function desvioEnIngles(d: DiferenciaContrato): DiferenciaContrato {
 }
 
 export function manualEnIngles(m: VerificacionManual): VerificacionManual {
-  return { ...m, que: textoEnIngles(m.que), porQue: textoEnIngles(m.porQue) };
+  return { ...m, fuente: textoEnIngles(m.fuente), que: textoEnIngles(m.que), porQue: textoEnIngles(m.porQue) };
 }
 
 /**
