@@ -537,7 +537,7 @@ export function leerFirma(texto: string): FirmaDeTransporte {
    * Va en la alternativa de la capacidad y no en el relleno a propósito: «successive» es una palabra
    * con significado y meterla entre las de relleno haría que «as successive master» parseara.
    */
-  const TRANSPORTISTA = "(?:SUCCESSIVE\\s+)?CARRIERS?";
+  const TRANSPORTISTA = "(?:SUCCESSIVE\\s+)?CARRIERS?|TRANSPORTEURS?";
   /*
    * Y **«SIGNED BY THE MASTER» también declara una capacidad**, que es la redacción de medio
    * fletamento.
@@ -586,9 +586,27 @@ export function leerFirma(texto: string): FirmaDeTransporte {
    * documento esté efectivamente firmado ya es una verificación manual (`firma-autenticacion`), que es
    * donde corresponde — el artículo 3 habla de una marca física.
    */
+  /*
+   * **Y el rótulo de verdad de la casilla 23 de un CMR dice «signature and stamp» (Opinión R 763 / TA 693).**
+   *
+   * El formulario la rotula en francés y, en la mayoría de las impresiones, también en inglés:
+   * «Signature et timbre du transporteur / Signature and stamp of the carrier». El patrón admitía solo
+   * «signature of carrier», así que la casilla transcripta con su rótulo entero salía **sin capacidad
+   * reconocida** — sobre el documento exacto de esta Opinión, donde tres emisores rechazaron porque la
+   * casilla 16 estaba vacía y la 23 no decía «as carrier»:
+   *
+   * > None of the presented CMR's evidenced the name and address of the carrier in field 16. However,
+   * > field 23 was completed with a stamp and signature. The field tag states "Signature et timbre du
+   * > transporteur", which translates as "Signature and stamp of the carrier". … **The CMRs were compliant
+   * > in identifying, by stamp, the name of the respective carrier, and the signature thereon was made in
+   * > the name of that carrier. The CMRs were not discrepant.**
+   *
+   * Lo que se agrega es **lo que el rótulo trae entre «signature» y la capacidad** —«and stamp», «et
+   * timbre»— y la palabra francesa del transportista. Sigue pegado a «signature»: no es una mención suelta.
+   */
   const casilla = (palabras: string) =>
     new RegExp(
-      `\\b(?:${palabras})(?:'|\u2019)?S?\\s+SIGNATURE\\b|\\bSIGNATURE\\s+OF\\s+(?:THE\\s+)?(?:${palabras})\\b`,
+      `\\b(?:${palabras})(?:'|\u2019)?S?\\s+SIGNATURE\\b|\\bSIGNATURE\\s+(?:(?:AND|ET|&)\\s+(?:STAMP|SEAL|TIMBRE|CACHET)\\s+)?(?:OF|DU|DE)\\s+(?:THE\\s+)?(?:${palabras})\\b`,
     ).test(t);
 
   const cap = (palabras: string) => ancla(palabras) || casilla(palabras) || capacidadConNombre(t, palabras);
