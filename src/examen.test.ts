@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CamposDoc } from "./consistencia";
 import { contextoDesdeSwift, examinarPresentacion } from "./examen";
 import { DOCUMENTOS_CSU2025099, SWIFT_CSU2025099 } from "./fixtures";
+import { quedaEspanol, textoEnIngles } from "./ingles";
 import type { DocAnalizado } from "./presentacion";
 import { parseMT700 } from "./swift-lc";
 import type { OperationDetail } from "./types";
@@ -132,6 +133,67 @@ describe("el expediente de referencia, examinado entero", () => {
 
   it("dice qué no revisó", () => {
     expect(correr(docs).manuales.length).toBeGreaterThan(3);
+  });
+});
+
+/**
+ * El crédito que prohíbe los errores de tipeo (laudo **DOCDEX 249**)
+ *
+ * Un nombre que difiere en lo que parece un tipeo sale a verificar con dos sentencias que lo deciden en
+ * sentidos opuestos. Eso supone la regla por omisión de la práctica, y un crédito puede apagarla: el panel
+ * hizo valer un rechazo por «avarage», «ninty» y «discharing» porque la cláusula decía *«is prohibited
+ * showing any typing error»*. El examen no puede seguir diciendo «lo deciden los tribunales» sin decir que
+ * este crédito ya lo decidió.
+ */
+describe("el nombre con un tipeo, en un crédito que prohíbe los tipeos (DOCDEX 249)", () => {
+  const CLAUSULA = "FOR BILLS OF LADING AND ALL CERTIFICATES IS PROHIBITED SHOWING ANY TYPING ERROR";
+  const conNotify = (condiciones: string[]) =>
+    examinarPresentacion({
+      lc: { ...swift.lc, condicionesAdicionales: [...(swift.lc.condicionesAdicionales ?? []), ...condiciones] },
+      credito: CTX,
+      docs: [
+        {
+          tipo: "BL",
+          campos: { ...DOCUMENTOS_CSU2025099.BL!, notify: campo("ORIENT FEDE (PVT) LTD") },
+          nombreArchivo: "BL MVD0990117",
+        },
+      ],
+      op: OP,
+      empresaRazonSocial: swift.extra.beneficiario[0] ?? "",
+      empresaDireccion: swift.lc.beneficiarioDireccion,
+      hoy: new Date(2025, 3, 22),
+    });
+  const notify = (r: ReturnType<typeof conNotify>) => r.reglas.find((x) => x.id === "bl-notify");
+
+  it("sin la cláusula, el tipeo va a verificar con las dos sentencias y nada más", () => {
+    const r = notify(conNotify([]));
+    expect(r?.estado).toBe("ATENCION");
+    expect(r?.evidencia).toContain("lo deciden los tribunales caso por caso");
+    expect(r?.evidencia).not.toContain("DOCDEX 249");
+  });
+
+  it("con la cláusula, la evidencia la cita: este crédito ya lo decidió", () => {
+    const examen = conNotify([CLAUSULA]);
+    const r = notify(examen);
+    expect(r?.estado, "no rechaza solo: a qué papel alcanza la cláusula se ve leyéndola").toBe("ATENCION");
+    expect(r?.evidencia).toContain(`este crédito prohíbe los errores de tipeo: "${CLAUSULA}"`);
+    expect(r?.evidencia).toContain("laudo DOCDEX 249");
+    expect(quedaEspanol(textoEnIngles(r?.evidencia ?? "")), textoEnIngles(r?.evidencia ?? "")).toBeNull();
+    /* y la lista de lo que no se revisó dice que la ortografía queda del lado de la persona */
+    expect(examen.manuales.map((m) => m.id)).toContain("tipeo-prohibido");
+  });
+
+  it("y un nombre que no difiere no gana ninguna advertencia por la cláusula", () => {
+    const r = examinarPresentacion({
+      lc: { ...swift.lc, condicionesAdicionales: [CLAUSULA] },
+      credito: CTX,
+      docs: [{ tipo: "BL", campos: DOCUMENTOS_CSU2025099.BL!, nombreArchivo: "BL MVD0990117" }],
+      op: OP,
+      empresaRazonSocial: swift.extra.beneficiario[0] ?? "",
+      empresaDireccion: swift.lc.beneficiarioDireccion,
+      hoy: new Date(2025, 3, 22),
+    });
+    expect(r.reglas.filter((x) => x.evidencia.includes("DOCDEX 249"))).toEqual([]);
   });
 });
 

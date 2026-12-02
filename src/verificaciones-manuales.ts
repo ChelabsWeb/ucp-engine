@@ -1,5 +1,6 @@
 import type { TipoDocExterno } from "./consistencia";
 import { esParametroDelCredito, fraseSinSignificado, mencionaDocumento } from "./emision";
+import { fraseQueProhibeElTipeo } from "./isbp";
 import { avisoAseguradora } from "./lc";
 import type { DocAnalizado } from "./presentacion";
 import type { LcInfo } from "./types";
@@ -153,6 +154,30 @@ export function verificacionesManuales(input: {
       documentos: todos,
     },
   ];
+
+  /*
+   * **El crédito que prohíbe los errores de tipeo: la ortografía de los papeles se revisa a mano.**
+   *
+   * El laudo **DOCDEX 249** declaró válido el rechazo por «avarage» por «average», «ninty» por «ninety» y
+   * «discharing» por «discharging», porque el crédito decía *«is prohibited showing any typing error»*. Las
+   * cinco palabras estaban en el **texto libre** de un certificado y de un conocimiento, que ningún campo
+   * lleva: el motor no las puede ver, y hasta acá tampoco decía que hubiera algo que mirar. Es la clase
+   * de cosa para la que existe esta lista — que el día que algo se escape la herramienta pueda mostrar
+   * que nunca dijo haberlo revisado.
+   *
+   * Sale solo con la cláusula que **prohíbe**. La mitad benévola —«typographical errors are not to be
+   * considered as discrepancies»— es lo que la práctica ya dice y no pide nada.
+   */
+  const prohibeTipeo = fraseQueProhibeElTipeo(input.lc.condicionesAdicionales);
+  if (prohibeTipeo) {
+    lista.push({
+      id: "tipeo-prohibido",
+      fuente: "47A · laudo DOCDEX 249",
+      que: "Revisar la ortografía de los documentos que la cláusula nombra: este crédito prohíbe los errores de tipeo",
+      porQue: `el crédito dice "${prohibeTipeo}", y eso apaga la tolerancia de la práctica a una palabra mal escrita: el panel declaró válido un rechazo por tres. El motor compara los datos que extrae y no lee el texto libre de los documentos`,
+      documentos: todos,
+    });
+  }
 
   if (transporte.length > 0) {
     lista.push({
