@@ -513,6 +513,17 @@ describe("las fuentes de los hallazgos, en inglés", () => {
     for (const [es, en] of pares) expect(fuenteEnIngles(es), es).toBe(en);
   });
 
+  it("un hallazgo entero lleva la fuente traducida, que es lo que muestran el registro y el checking list", () => {
+    const r = reglaEnIngles({
+      id: "ucp-transporte-copia",
+      fuente: "ISBP 745 A6 · Laudo DOCDEX 330",
+      regla: "x",
+      estado: "OK",
+      evidencia: "",
+    });
+    expect(r.fuente).toBe("ISBP 745 A6 · DOCDEX Decision 330");
+  });
+
   it("y una fuente que ya es una clave queda como está", () => {
     for (const f of ["UCP 600 14d", "48", "46A+3", "ISBP 821 C8"]) expect(fuenteEnIngles(f)).toBe(f);
   });

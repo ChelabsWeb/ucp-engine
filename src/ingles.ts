@@ -3101,9 +3101,21 @@ export function textoEnIngles(texto: string): string {
   return out.replace(/\u0000(\d+)\u0000/g, (_, i) => citas[Number(i)] ?? "");
 }
 
-/** Un hallazgo entero en inglés. La fuente y el estado no se traducen: son claves. */
+/**
+ * Un hallazgo entero en inglés. El estado no se traduce: es una clave.
+ *
+ * La fuente sí, desde el 2-dic-2026: casi siempre es una cita —«UCP 600 14d», «46A+3»— y sale intacta,
+ * pero las que nombran una Opinión, un laudo o dos artículos con « y » quedaban en castellano en el
+ * registro guardado y en el checking list, que muestran lo que esta función devuelve. El prefijo por el
+ * que el checking list agrupa —«46A», «UCP 600», «ISBP»— no cambia.
+ */
 export function reglaEnIngles(r: ReglaPresentacion): ReglaPresentacion {
-  return { ...r, regla: textoEnIngles(r.regla), evidencia: textoEnIngles(r.evidencia ?? "") };
+  return {
+    ...r,
+    fuente: fuenteEnIngles(r.fuente),
+    regla: textoEnIngles(r.regla),
+    evidencia: textoEnIngles(r.evidencia ?? ""),
+  };
 }
 
 /** Un desvío contra el contrato, en inglés: el campo, los valores y la consecuencia. */
