@@ -292,6 +292,21 @@ const REEMPLAZOS: [RegExp, string][] = [
     /^nombrar a los individuos que firman —la Opinión R 446 dice que ése es el mínimo: «the issuance of credits which do not, at the very least, identify by name the individual\(s\) … is not in line with international standard banking practice and is discouraged by the ICC»—, porque si no, el que presenta puede presentar un certificado válido y recibir un rechazo justificado por un dato que nunca tuvo, y «banks who, nonetheless, choose to negotiate such credits would do so at their risk»$/g,
     "name the individuals who are to sign — ICC Opinion R 446 says that is the minimum: «the issuance of credits which do not, at the very least, identify by name the individual(s) … is not in line with international standard banking practice and is discouraged by the ICC» — because otherwise the presenter may present a valid certificate and receive a justified refusal over data it never had, and «banks who, nonetheless, choose to negotiate such credits would do so at their risk»",
   ],
+  /* ── el conocimiento marítimo pedido hacia un lugar de destino final (Opinión R 355) ── */
+  [
+    /^El crédito pide un conocimiento marítimo y nombra el destino como lugar de destino final \(44B\), no como puerto de descarga \(44F\)$/g,
+    "The credit calls for a marine bill of lading and names the destination as a place of final destination (44B), not as a port of discharge (44F)",
+  ],
+  [/^44B dice /g, "field 44B states "],
+  [/^escribir (?=\u0000\d+\u0000 en el 44F si es un puerto)/g, "state "],
+  [
+    / en el 44F si es un puerto, y si es un lugar tierra adentro pedir un documento multimodal: la Opinión R 355 dice de un crédito así que «the credit, as issued, was unworkable if the beneficiary had presented a marine \(port-to-port\) bill of lading\. The request for shipment to an inland destination could only be achieved by the use of a multimodal transport document»/g,
+    " in field 44F if it is a port, and if it is an inland place call for a multimodal transport document: ICC Opinion R 355 says of such a credit that «the credit, as issued, was unworkable if the beneficiary had presented a marine (port-to-port) bill of lading. The request for shipment to an inland destination could only be achieved by the use of a multimodal transport document»",
+  ],
+  [
+    / — este 46A admite también el multimodal: si el destino es interior, es la única alternativa que puede cumplir$/g,
+    " — this field 46A also allows a multimodal transport document: if the destination is inland, it is the only alternative that can comply",
+  ],
   /* ── el término de entrega de puerto con un documento multimodal (Opinión R 432) ── */
   [/^El término de entrega /g, "The trade term "],
   [

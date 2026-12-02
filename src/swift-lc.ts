@@ -551,6 +551,18 @@ export interface LcSwift {
     reglas: string | null; // 40E
     /** 72Z y 79: de acá sale si el mensaje dice que el crédito operativo sigue (art. 11 a) */
     infoAlDestinatario: string | null;
+    /**
+     * El destino **por el campo que lo nombra**: el 44F (puerto de descarga) y el 44B (lugar de destino
+     * final), cada uno por su lado.
+     *
+     * `campos.puertoDestino` los funde —el 44F, y si no está el 44B— porque para comparar contra el
+     * documento alcanza con un lugar. Pero **qué campo eligió el que redactó** es un dato del crédito: un
+     * conocimiento marítimo pedido hacia un «place of final destination» es lo que la Opinión R 355 llama
+     * un crédito inoperable, y eso solo se ve con los dos separados. Opcionales: un crédito cargado a mano
+     * (`revisarLcInfo`) no los tiene.
+     */
+    puertoDescarga?: string | null;
+    lugarDestinoFinal?: string | null;
   };
 }
 
@@ -775,6 +787,8 @@ export function parseMT700(textoSwift: string): LcSwift | null {
       beneficiario,
       reglas: texto(cs, "40E") || null,
       infoAlDestinatario: [texto(cs, "72Z"), texto(cs, "72"), texto(cs, "79")].filter(Boolean).join(" ") || null,
+      puertoDescarga: texto(cs, "44F") || null,
+      lugarDestinoFinal: texto(cs, "44B") || null,
     },
   };
 }
