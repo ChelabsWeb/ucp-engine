@@ -3429,6 +3429,33 @@ describe("el buque de la anotación de a bordo (R 350 contra TA 743rev)", () => 
       expect(quedaEspanol(enIngles(r)), enIngles(r)).toBeNull();
     });
 
+    /*
+     * La Opinión R 458, con sus casilleros: crédito desde Montevideo, recepción en Montevideo, casillero de
+     * carga en el puerto del trasbordo, y la anotación con el buque de pre-acarreo y el puerto del crédito.
+     */
+    it("la anotación con el buque de pre-acarreo y el puerto del crédito cumple, y no la rechaza la regla del buque (R 458)", () => {
+      const rs = conRecepcion(
+        "LADEN ON BOARD THE VESSEL FEEDER STAR, 20-AUG-2026. PORT OF LOADING MONTEVIDEO, URUGUAY",
+        "MONTEVIDEO, URUGUAY",
+        {
+          puertoEmbarque: campo("SANTOS"),
+          preAcarreo: campo("FEEDER STAR"),
+        },
+      );
+      expect(regla(rs)?.estado).toBe("OK");
+      const delBuque = rs.find((r) => r.id === "ucp-20a-ii-buque");
+      expect(delBuque?.estado).toBe("OK");
+      expect(delBuque?.evidencia).toContain("R 458");
+      expect(quedaEspanol(enIngles(delBuque)), enIngles(delBuque)).toBeNull();
+    });
+
+    it("pero el de pre-acarreo con el puerto del casillero, que es el del crédito, sigue siendo discrepancia (R 350)", () => {
+      const rs = conRecepcion("SHIPPED ON BOARD FEEDER STAR AT MONTEVIDEO 20-AUG-2026", "MONTEVIDEO CY", {
+        preAcarreo: campo("FEEDER STAR"),
+      });
+      expect(rs.find((r) => r.id === "ucp-20a-ii-buque")?.estado).toBe("DISCREPANCIA");
+    });
+
     it("no corre con «intended vessel» ni sobre un conocimiento de fletamento", () => {
       expect(
         regla(

@@ -1987,6 +1987,10 @@ const REEMPLAZOS: [RegExp, string][] = [
   /* La casilla «Place of receipt»: R 644 / R 755 en el marítimo y R 638 en el multimodal */
   [/^el puerto de carga$/g, "the port of loading"],
   [
+    /^la anotación dice (.+) y nombra al buque (.+) con el puerto de carga del crédito \((.+)\): es el buque que sale del puerto que el crédito fija, aunque el casillero de puerto de carga diga (.+) \(Opinión R 458 de la ICC\)$/g,
+    "the notation reads $1 and names the vessel $2 together with the port of loading stated in the credit ($3): that is the vessel leaving the port stated in the credit, even though the port of loading box reads $4 (ICC Opinion R 458)",
+  ],
+  [
     /^La anotación de a bordo da el buque y el puerto de carga cuando la carga se recibió en otro lugar$/g,
     "The on board notation shows the vessel and the port of loading when the goods were received at another place",
   ],

@@ -2549,7 +2549,16 @@ function reglasTransporte(
         (!!ctx.puertoEmbarque &&
           !esZonaDeLugares(ctx.puertoEmbarque) &&
           anotacionNombraElPuerto(onBoard, ctx.puertoEmbarque));
-      const nombraBuque = buque ? buqueDeLaAnotacion(onBoard, buque, puertoDelPapel).nombraAlBuque : null;
+      /*
+       * **Cuál** de los buques del papel es el correcto lo decide `ucp-20a-ii-buque`; acá alcanza con que
+       * la anotación nombre uno de los que el documento declara. En la Opinión R 458 —recepción en
+       * Bangkok, casillero de carga Singapore— la anotación «Laden on board the Vessel M … Port of loading
+       * Bangkok» nombra al de pre-acarreo y el conocimiento es aceptable.
+       */
+      const nombraBuque = buque
+        ? buqueDeLaAnotacion(onBoard, buque, puertoDelPapel).nombraAlBuque ||
+          (preAcarreoEsBuque && buqueDeLaAnotacion(onBoard, preAcarreo ?? "", puertoDelPapel).nombraAlBuque)
+        : null;
       const falta =
         nombraBuque === false && !nombraPuerto
           ? `ni el buque "${buque}" ni el puerto de carga`
@@ -2594,11 +2603,42 @@ function reglasTransporte(
     const delPreAcarreo = preAcarreoEsBuque && buqueDeLaAnotacion(onBoard, preAcarreo, puerto).nombraAlBuque;
     const TITULO = "La anotación de a bordo nombra el buque que salió del puerto de carga";
     /*
+     * **Y el buque de pre-acarreo es el correcto cuando es el que sale del puerto del crédito (R 458).**
+     *
+     * Crédito de Bangkok a Kuwait; casilleros «Pre-carriage by: Vessel M», «Place of receipt: Bangkok»,
+     * «Vessel: Vessel P», «Port of loading: Singapore»; y al pie «Laden on board the Vessel M, May 9, 1999.
+     * Port of loading Bangkok, Thailand». *«The inclusion of the on board notation which incorporates not
+     * only the name of the vessel but also the port of loading specified in the credit would render the
+     * bill of lading as being acceptable.»* El «named vessel» de R 350 es *«the vessel which leaves the port
+     * of loading»*, y el puerto de carga es **el del crédito**: si el casillero del papel dice otro puerto
+     * y la anotación da el del crédito junto con el buque de pre-acarreo, ese es el buque que salió de ahí.
+     * Sin esto, la regla rechazaba el conocimiento que R 458 declara aceptable — no se veía porque el caso
+     * no cargaba la casilla de pre-acarreo.
+     */
+    const elPreAcarreoSaleDelPuertoDelCredito =
+      delPreAcarreo &&
+      !!puerto &&
+      !!ctx.puertoEmbarque &&
+      !esZonaDeLugares(ctx.puertoEmbarque) &&
+      !coincideLugar(puerto, ctx.puertoEmbarque) &&
+      anotacionNombraElPuerto(onBoard, ctx.puertoEmbarque);
+    if (!delOceanico && elPreAcarreoSaleDelPuertoDelCredito) {
+      dichoPorElPreAcarreo = true;
+      out.push(
+        regla(
+          "ucp-20a-ii-buque",
+          "UCP 600 20a-ii",
+          TITULO,
+          "OK",
+          `la anotación dice "${onBoard}" y nombra al buque "${preAcarreo}" con el puerto de carga del crédito ("${ctx.puertoEmbarque}"): es el buque que sale del puerto que el crédito fija, aunque el casillero de puerto de carga diga "${puerto}" (Opinión R 458 de la ICC)`,
+        ),
+      );
+    } else if (!delOceanico && !preAcarreoEsBuque && dichoPorLaRecepcion) {
+    /*
      * El aviso del pre-acarreo por camión pedía verificar lo que el lugar de recepción decide: si la regla
      * de arriba ya dictaminó la discrepancia, repetirlo acá en ATENCION sería decir lo mismo dos veces y
      * más flojo.
      */
-    if (!delOceanico && !preAcarreoEsBuque && dichoPorLaRecepcion) {
       dichoPorElPreAcarreo = true;
     } else if (!delOceanico) {
       dichoPorElPreAcarreo = true;
