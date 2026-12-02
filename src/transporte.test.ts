@@ -408,3 +408,32 @@ describe("el nombre entre la preposición y la capacidad (Opinión TA 890)", () 
     expect(leerFirma(sinComa)).toEqual({ capacidad: "TRANSPORTISTA", porAgente: true });
   });
 });
+
+/**
+ * El rótulo de la casilla 23 de un CMR (Opinión **R 763 / TA 693**)
+ *
+ * Tres emisores rechazaron el mismo papel: la casilla 16 —nombre del transportista— vacía, y la 23 con
+ * sello y firma pero sin decir «as carrier». La Banking Commission: *«The field tag states "Signature et
+ * timbre du transporteur", which translates as "Signature and stamp of the carrier". … The CMRs were
+ * compliant in identifying, by stamp, the name of the respective carrier … The CMRs were not discrepant.»*
+ *
+ * Medido antes: la casilla transcripta con su rótulo entero salía sin capacidad reconocida, porque el
+ * patrón admitía «signature of carrier» y el formulario dice «signature **and stamp** of the carrier».
+ */
+describe("la casilla 23 de un CMR, con su rótulo entero (Opinión R 763)", () => {
+  it("el rótulo en inglés, en francés y los dos juntos declaran al transportista", () => {
+    for (const f of [
+      "SIGNATURE AND STAMP OF THE CARRIER: TRANSKARPAT S.R.O.",
+      "Signature et timbre du transporteur: TRANSKARPAT S.R.O.",
+      "23 SIGNATURE ET TIMBRE DU TRANSPORTEUR / SIGNATURE AND STAMP OF THE CARRIER: TRANSKARPAT S.R.O.",
+      "SIGNATURE OF CARRIER: TRANSKARPAT S.R.O.",
+    ]) {
+      expect(leerFirma(f).capacidad, f).toBe("TRANSPORTISTA");
+    }
+  });
+
+  it("pero el sello de otro no se vuelve el del transportista por estar al lado de una firma", () => {
+    expect(leerFirma("SIGNATURE AND STAMP OF THE SENDER: MORAVIA GLASS A.S.").capacidad).toBeNull();
+    expect(leerFirma("STAMP OF THE CARRIER: TRANSKARPAT S.R.O.").capacidad).toBeNull();
+  });
+});

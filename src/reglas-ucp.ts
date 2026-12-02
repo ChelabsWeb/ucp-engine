@@ -1951,7 +1951,8 @@ function reglaFirmaTransporte(bl: DocAnalizado, modo: ModoTransporte): ReglaPres
     .split(SEPARA)
     .map((t) => t.trim())
     .filter(Boolean);
-  const TRANSPORTISTA = "(?:CARRIERS?|TRANSPORTERS?)";
+  /* «TRANSPORTEUR» es el rótulo francés del formulario CMR, que es el idioma en que nació (Opinión R 763). */
+  const TRANSPORTISTA = "(?:CARRIERS?|TRANSPORTERS?|TRANSPORTEURS?)";
   const ROTULO_NOMBRADO = new RegExp(`^${TRANSPORTISTA}\\s*:\\s*`, "i");
   const ROTULO_FIRMA = new RegExp(`^SIGNATURE\\b[^:]*\\b${TRANSPORTISTA}\\s*:\\s*`, "i");
   const ROTULO_SUCESIVO = new RegExp(
