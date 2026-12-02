@@ -46,6 +46,11 @@ export interface PapelDelBanco {
   porQue: string;
   /** el texto del 41D cuando designa sin nombrar un BIC, y por lo tanto queda sin resolver */
   designacionAbierta: string | null;
+  /**
+   * el nombre que el 41D le da al banco designado cuando no se pudo llevar a un BIC, y por lo tanto no se
+   * sabe si es este banco
+   */
+  designacionPorNombre: string | null;
   /** el crédito pide que se agregue la confirmación (campo 49) */
   confirmacionPedida: boolean;
 }
@@ -66,6 +71,20 @@ const mismo = (a: string | null | undefined, b: string | null | undefined): bool
 const designaSinNombrar = (texto: string | null | undefined): boolean =>
   /\bany\s+bank\b|\bcualquier\s+banco\b/i.test(texto ?? "");
 
+/**
+ * El nombre con el que el crédito nombra al banco designado, sin la forma de disponibilidad.
+ *
+ * `disponibleCon` llega en una línea —«BANCO LITORAL (URUGUAY) S.A. MONTEVIDEO BY NEGOTIATION»— y lo que
+ * importa es lo que va antes del «BY …».
+ */
+const nombreDesignado = (texto: string | null | undefined): string =>
+  (texto ?? "")
+    .replace(/\s+BY\s+(NEGOTIATION|PAYMENT|ACCEPTANCE|DEF(ERRED)?\s+PAYMENT|MIXED\s+(PAYMENT|PYMT)).*$/i, "")
+    .trim();
+
+/** «ISSUING BANK»: el emisor ya tiene su papel por el 52A, y no es una designación de otro banco. */
+const esElEmisor = (nombre: string): boolean => /^(the\s+)?issuing\s+bank\b/i.test(nombre);
+
 export function papelDelBanco(input: {
   /** el BIC del banco que examina, declarado una vez en sus ajustes */
   bicPropio?: string | null;
@@ -85,10 +104,22 @@ export function papelDelBanco(input: {
       ? (input.disponibleCon ?? "").trim()
       : null;
 
+  /*
+   * El 41D que nombra a un banco y que no se pudo llevar a un BIC.
+   *
+   * `swift-lc.ts` lo resuelve cuando el mismo mensaje dice de quién es ese nombre. Cuando no —el banco
+   * nombrado no aparece en ningún otro campo, o «ADVISING BANK» con dos avisadores— el motor **no sabe** si
+   * es este banco, y callarse sería decirle «usted solo avisa» a un banco que puede estar designado.
+   */
+  const nombre = nombreDesignado(input.disponibleCon);
+  const designacionPorNombre =
+    !base(input.bicDisponibleCon) && nombre && !designaSinNombrar(nombre) && !esElEmisor(nombre) ? nombre : null;
+
   const armar = (papel: Papel, porQue: string): PapelDelBanco => ({
     papel,
     porQue,
     designacionAbierta,
+    designacionPorNombre,
     confirmacionPedida,
   });
 
@@ -101,7 +132,17 @@ export function papelDelBanco(input: {
    */
   if (mismo(propio, input.bicEmisor)) return armar("EMISOR", "52A: el crédito lo emite este banco");
   if (mismo(propio, input.bicDisponibleCon)) {
-    return armar("DESIGNADO", "41A: el crédito está disponible con este banco");
+    /*
+     * Se cita el campo que lo dice: con el BIC a la vista es el 41A; si no, el crédito lo nombró en el
+     * 41D y el BIC salió de otro campo del mismo mensaje.
+     */
+    const porBic = (input.disponibleCon ?? "").toUpperCase().includes(propio);
+    return armar(
+      "DESIGNADO",
+      porBic
+        ? "41A: el crédito está disponible con este banco"
+        : `41D: el crédito está disponible con este banco, que nombra como "${nombre}"`,
+    );
   }
   if (mismo(propio, input.bicAvisador) || mismo(propio, input.bicReceptor)) {
     return armar("AVISADOR", "57A: el crédito se avisa a través de este banco");
@@ -241,6 +282,24 @@ export function reglasDelPapel(p: PapelDelBanco, input: { conforme: boolean }): 
         "El crédito designa sin nombrar un banco: verificar si este banco está incluido",
         "ATENCION",
         `el crédito dice "${p.designacionAbierta}" y eso no se puede resolver desde el papel; si está incluido, este banco también está designado y entonces lo rige el artículo 12 (a)`,
+      ),
+    );
+  }
+
+  /*
+   * El banco designado nombrado sin BIC, cuando el mensaje no alcanza para saber quién es.
+   *
+   * Es la misma duda que la designación abierta, con otra causa: allá el crédito no nombra a nadie, acá
+   * nombra a alguien que el motor no puede identificar.
+   */
+  if (p.designacionPorNombre && p.papel !== "EMISOR" && p.papel !== "DESIGNADO") {
+    out.push(
+      regla(
+        "papel-designacion-por-nombre",
+        "41D y UCP 600 6a",
+        "El crédito nombra al banco designado sin su BIC: verificar si es este banco",
+        "ATENCION",
+        `el crédito está disponible con "${p.designacionPorNombre}" y el mensaje no dice qué BIC tiene; si es este banco, está designado y entonces lo rige el artículo 12 (a)`,
       ),
     );
   }

@@ -387,6 +387,86 @@ function bicDeCampo(lineas: string[] | null): string | null {
   return lineas?.map((l) => l.trim()).find((l) => ES_BIC.test(l)) ?? null;
 }
 
+/**
+ * Con quién está disponible el crédito, como BIC, cuando el crédito lo nombra por el **41D**.
+ *
+ * El 41A trae el BIC y no hay nada que resolver. El 41D trae un nombre, y hasta acá el motor lo dejaba en
+ * `null`: un banco designado por nombre quedaba como avisador o como «no nombrado», y perdía justo las dos
+ * cosas que un designado necesita leer — que si honra le reembolsan (12 a y 7 c) y que su examen lo cubre
+ * si el juego se pierde (35). Salió del caso TA 945rev, cuya reconstrucción tuvo que usar 41A para que la
+ * regla del artículo 35 corriera.
+ *
+ * Se resuelve **solo con lo que el mismo mensaje dice**, de dos maneras:
+ *
+ * 1. **El nombre es el de un banco que el mensaje nombra con su BIC.** La impresión del MT 700 pone el
+ *    nombre debajo del BIC en el 52A, el 57A y el encabezado; si el nombre del 41D es el de uno de ellos,
+ *    el BIC es ese. La comparación ignora puntuación y espacios —«BANCO LITORAL (URUGUAY) S.A.» contra
+ *    «BANCO LITORAL URUGUAY SA»— y nada más: una palabra distinta no casa.
+ * 2. **«ADVISING BANK».** Es el destinatario del mensaje. Cuando además hay un 57A con **otro** banco,
+ *    «el avisador» puede ser cualquiera de los dos y no se resuelve.
+ *
+ * Lo que **no** se hace, a propósito:
+ *
+ * - **No se lee un BIC escrito en el 41D.** «CITIBANK» y «DEUTSCHE» tienen la forma de un BIC de ocho, y
+ *   tomarlos por uno inventaría un banco.
+ * - **No se compara contra el nombre del banco que examina.** El banco declara su BIC y no su nombre, y
+ *   un parecido de nombres no alcanza para decirle a un banco que el artículo 35 lo cubre.
+ * - **«ISSUING BANK» no se resuelve**: el emisor ya sale del 52A, y contarlo como designado lo pondría de
+ *   banco reclamante en el reembolso.
+ *
+ * Si nada casa devuelve `null`, y `papel.ts` dice que el crédito nombra a un banco sin BIC en vez de
+ * callarse.
+ */
+function bicDelDisponibleCon(cs: CampoSwift[], textoSwift: string): string | null {
+  const del41A = bicDeCampo(campo(cs, "41A"));
+  if (del41A) return del41A;
+
+  const nombre = (campo(cs, "41D") ?? []).map((l) => l.trim()).find((l) => l && !/^BY\s/i.test(l));
+  if (!nombre) return null;
+
+  const receptor = bancoDelHeader(textoSwift, "Receiver");
+  const del57A = campo(cs, "57A");
+
+  const ocho = (bic: string | null) => bic?.slice(0, 8) ?? null;
+  if (/^(the\s+)?advising\s+bank$/i.test(nombre)) {
+    const candidatos = new Set([ocho(receptor.bic), ocho(bicDeCampo(del57A))].filter((b): b is string => !!b));
+    return candidatos.size === 1 ? [...candidatos][0] : null;
+  }
+
+  const llano = (t: string | null) => (t ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const buscado = llano(nombre);
+  if (buscado.length < 4) return null;
+
+  const nombrados = [
+    { bic: bicDeCampo(campo(cs, "52A")), nombre: nombreBanco(campo(cs, "52A")) },
+    { bic: bicDeCampo(del57A), nombre: nombreBanco(del57A) },
+    bancoDelHeader(textoSwift, "Sender"),
+    receptor,
+  ];
+  const casan = new Set(
+    nombrados.filter((b) => b.bic && llano(b.nombre) === buscado).map((b) => ocho(b.bic) as string),
+  );
+  return casan.size === 1 ? [...casan][0] : null;
+}
+
+/** El BIC y el nombre de un banco del encabezado: «Receiver : BIC», y el nombre en la línea siguiente. */
+function bancoDelHeader(texto: string, cual: "Sender" | "Receiver"): { bic: string | null; nombre: string | null } {
+  const lineas = texto.split(/\r?\n/);
+  const i = lineas.findIndex((l) => new RegExp(`^\\s*${cual}\\s*:`, "i").test(l));
+  if (i === -1) return { bic: null, nombre: null };
+  let bic: string | null = null;
+  for (const l of [lineas[i].replace(/^.*?:/, ""), ...lineas.slice(i + 1, i + 3)]) {
+    const t = l.trim();
+    if (!t) continue;
+    if (/^(Sender|Receiver)\s*:/i.test(t) || /^\d{2}[A-Z]?:/.test(t)) break;
+    if (!bic) {
+      if (!ES_BIC.test(t)) break;
+      bic = t;
+    } else return { bic, nombre: t };
+  }
+  return { bic, nombre: null };
+}
+
 /** El BIC del destinatario del mensaje, del encabezado. */
 function receptorDelHeader(texto: string): string | null {
   const i = texto.search(/Receiver\s*:/i);
@@ -445,7 +525,10 @@ export interface LcSwift {
     bicEmisor: string | null;
     /** 57A: el BIC del banco a través del cual se avisa */
     bicAvisador: string | null;
-    /** 41A: el BIC del banco con el que el crédito está disponible, cuando lo nombra por BIC */
+    /**
+     * El BIC del banco con el que el crédito está disponible: el del 41A, o el del banco que el 41D nombra
+     * cuando el mismo mensaje dice cuál es (ver `bicDelDisponibleCon`).
+     */
     bicDisponibleCon: string | null;
     /** el BIC a quien se mandó el mensaje, del encabezado */
     bicReceptor: string | null;
@@ -679,7 +762,7 @@ export function parseMT700(textoSwift: string): LcSwift | null {
        */
       bicEmisor: bicDeCampo(campo(cs, "52A")),
       bicAvisador: bicDeCampo(campo(cs, "57A")),
-      bicDisponibleCon: bicDeCampo(campo(cs, "41A")),
+      bicDisponibleCon: bicDelDisponibleCon(cs, textoSwift),
       bicReceptor: receptorDelHeader(textoSwift),
       bancoReembolsador: bicDeCampo(campo(cs, "53A")) ?? nombreBanco(campo(cs, "53A")),
       instruccionesAlBanco: texto(cs, "78") || null,
