@@ -419,11 +419,101 @@ export interface FirmaDeTransporte {
    * el panel declara ambiguo.
    */
   ambigua?: boolean;
+  /**
+   * Alguien firma **por cuenta de** un tercero al que el bloque nombra con su capacidad, y no dice con
+   * qué capacidad firma él: «ROH on behalf of HAP – the Carrier». Es la Opinión **TA 890**, y la regla lo
+   * da por discrepante. Ver `firmaSinCapacidad`.
+   */
+  sinCapacidadDelFirmante?: { firmante: string; por: string; capacidad: CapacidadFirma };
+}
+
+/* ─────────── el nombre metido entre la preposición y la capacidad (Opinión TA 890) ─────────── */
+
+const PALABRAS_DE_CAPACIDAD: [CapacidadFirma, string][] = [
+  ["TRANSPORTISTA", "(?:SUCCESSIVE\\s+)?CARRIERS?"],
+  ["CAPITAN", "MASTERS?|CAPTAIN|CAPT"],
+  ["ARMADOR", "(?:SHIP\\s*)?OWNERS?"],
+  ["FLETADOR", "CHARTERERS?"],
+  ["COURIER", "COURIER(?:\\s+SERVICE)?"],
+];
+const TODA_CAPACIDAD = "CARRIERS?|MASTERS?|CAPTAIN|CAPT|OWNERS?|SHIPOWNERS?|CHARTERERS?|COURIER";
+
+/** Una palabra de un nombre propio: no es una capacidad ni la palabra que declara al agente. */
+const palabraDeNombre = (ademas = "") =>
+  `(?!(?:${TODA_CAPACIDAD}|AGENTS?|AS|BEHALF${ademas})\\b)[A-Z0-9][A-Z0-9.&'/]*(?:-[A-Z0-9.&'/]+)*`;
+const NOMBRE = `${palabraDeNombre()}(?:\\s+${palabraDeNombre()}){0,6}`;
+/* Quien firma tampoco puede ser una palabra de la frase: «FOR AND on behalf of…» no tiene firmante. */
+const PALABRA_DEL_FIRMANTE = palabraDeNombre("|FOR|AND|ON|OF|SIGNED|BY|STAMPED|FIRMADO|POR");
+const FIRMANTE = `${PALABRA_DEL_FIRMANTE}(?:\\s+${PALABRA_DEL_FIRMANTE}){0,6}`;
+const POR_CUENTA_DE = "(?:FOR\\s+AND\\s+ON\\s+BEHALF\\s+OF|ON\\s+BEHALF\\s+OF|FOR)";
+/*
+ * La capacidad **detrás** del nombre, que es como la redacta la Opinión: «HAP – the Carrier», «HAP, the
+ * carrier», «HAP as carrier», «HAP (carrier)». Y nunca un rótulo: «NORDEN A/S, CAPTAIN: CAPT MABE» es el
+ * casillero del capitán de R 834 y no dice que Norden sea el capitán.
+ */
+const aposicion = (palabras: string) =>
+  `(?:\\s*[,(\\-\u2013\u2014]\\s*(?:AS\\s+)?(?:THE\\s+)?|\\s+AS\\s+(?:THE\\s+)?|\\s+THE\\s+)(?:${palabras})\\b(?!\\s*:)`;
+
+/**
+ * La capacidad declarada con **el nombre del tercero en el medio**: «as agent on behalf of HAP – the
+ * Carrier», «for HAP LINES, as carrier».
+ *
+ * El ancla de `leerFirma` admite solo palabras de relleno entre la preposición y la capacidad, y por eso
+ * no leía la forma que la Opinión TA 890 da **por correcta** —*«The correct signature would have been "ROH
+ * as agent on behalf of HAP"»*—: salía en ATENCION igual que la discrepante. Acá el nombre se admite con
+ * dos condiciones que mantienen lo que R 834 obliga a tener:
+ *
+ * - el firmante **declara que es agente** («as agent for / on behalf of»), o no hay firmante y el bloque
+ *   **empieza** por la preposición («For HAP, as carrier»: firma el propio transportista);
+ * - ninguna palabra del nombre es una capacidad, así que «…the carrier Norden A/S, Captain:» no se lee
+ *   como «Norden, el capitán».
+ */
+function capacidadConNombre(t: string, palabras: string): boolean {
+  const cola = `\\s+${NOMBRE}${aposicion(palabras)}`;
+  return (
+    new RegExp(`\\bAS\\s+AGENTS?\\s+(?:ONLY\\s+)?${POR_CUENTA_DE}${cola}`).test(t) ||
+    new RegExp(`^\\s*(?:SIGNED\\s+)?${POR_CUENTA_DE}${cola}`).test(t)
+  );
+}
+
+/**
+ * «ROH on behalf of HAP – the Carrier»: firma uno por cuenta de otro y no dice en calidad de qué.
+ *
+ * Es la Opinión **TA 890**. El emisor rechazó con *«Bill of Lading: Signing capacity not specified»* y la
+ * Banking Commission le dio la razón:
+ *
+ * > the use of 'or on behalf of' is in the context of an alternative wording to 'for' i.e., XYZ as agent
+ * > for the carrier ABC, or XYZ as agent on behalf of the carrier ABC, and **does not remove the
+ * > requirement to indicate that XYZ is acting in the capacity as an agent.** … The bill of lading is
+ * > discrepant.
+ *
+ * Se reconoce **solo esta forma**, y cada condición está para no inventar una discrepancia:
+ *
+ * - el bloque **empieza** por el firmante: un nombre, y enseguida «on behalf of». La Opinión dice que
+ *   «for» es la misma redacción, pero un «X for Y» suelto aparece en demasiados sellos como para
+ *   rechazar por él: ese sigue saliendo a verificar;
+ * - el tercero está **nombrado y con su capacidad detrás**, así que se sabe que el firmante no es él —
+ *   «For and on behalf of the carrier», sin nombre, puede ser el propio transportista y no entra;
+ * - la palabra «agent» **no aparece en ninguna parte** del bloque: «Signed for the carrier X … as
+ *   agents», con la capacidad al final, es redacción corriente y cumple;
+ * - el firmante no es una capacidad («Master on behalf of Owners» es R 835, y es aceptable).
+ */
+function firmaSinCapacidad(t: string): FirmaDeTransporte["sinCapacidadDelFirmante"] {
+  if (/\bAGENTS?\b|\bAGENTES?\b/.test(t)) return undefined;
+  for (const [capacidad, palabras] of PALABRAS_DE_CAPACIDAD) {
+    const m = new RegExp(
+      `^\\s*(?:(?:SIGNED\\s+BY|FIRMADO\\s+POR)\\s+)?(${FIRMANTE})\\s+(?:FOR\\s+AND\\s+)?ON\\s+BEHALF\\s+OF\\s+(${NOMBRE})${aposicion(palabras)}`,
+    ).exec(t);
+    if (m && m[1] !== m[2]) return { firmante: m[1], por: m[2], capacidad };
+  }
+  return undefined;
 }
 
 export function leerFirma(texto: string): FirmaDeTransporte {
   const t = texto.toUpperCase();
   const porAgente = /\bAGENTS?\b|\bON BEHALF OF\b|\bAS AGENT\b/.test(t);
+  const sinCapacidadDelFirmante = firmaSinCapacidad(t);
+  if (sinCapacidadDelFirmante) return { capacidad: null, porAgente, sinCapacidadDelFirmante };
   /*
    * El orden de las alternativas no decide nada —cada una busca una palabra distinta— pero el
    * anclaje sí: `AS`, `FOR` y `ON BEHALF OF` delante, con lo que puede haber en el medio acotado a
@@ -501,7 +591,7 @@ export function leerFirma(texto: string): FirmaDeTransporte {
       `\\b(?:${palabras})(?:'|\u2019)?S?\\s+SIGNATURE\\b|\\bSIGNATURE\\s+OF\\s+(?:THE\\s+)?(?:${palabras})\\b`,
     ).test(t);
 
-  const cap = (palabras: string) => ancla(palabras) || casilla(palabras);
+  const cap = (palabras: string) => ancla(palabras) || casilla(palabras) || capacidadConNombre(t, palabras);
 
   /*
    * **Dos capacidades a la vez no se eligen: se dicen (Opinión R 354).**

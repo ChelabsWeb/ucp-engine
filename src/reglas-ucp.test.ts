@@ -2819,6 +2819,34 @@ describe("con qué capacidad se firmó el documento de transporte (inciso (a) (i
     expect(r?.evidencia).not.toContain("no se reconoció una capacidad");
   });
 
+  /*
+   * **Opinión TA 890: «on behalf of» no dice en calidad de qué se firma.**
+   *
+   * Es la única forma de bloque en la que el motor rechaza por lo que **falta**. Las dos firmas de la
+   * Opinión, una al lado de la otra: la que el emisor rechazó y la que él mismo dio por correcta.
+   */
+  it("TA 890: «ROH on behalf of HAP – the Carrier» es discrepante, y lo dice con la Opinión", () => {
+    const r = conFirma("ROH on behalf of HAP - the Carrier");
+    expect(r?.estado).toBe("DISCREPANCIA");
+    expect(r?.evidencia).toContain('"ROH" firma por cuenta de "HAP", a quien nombra como el transportista');
+    expect(r?.evidencia).toContain("TA 890");
+    expect(quedaEspanol(textoEnIngles(r?.evidencia ?? "")), textoEnIngles(r?.evidencia ?? "")).toBeNull();
+    expect(textoEnIngles(r?.evidencia ?? "")).toContain(
+      '"ROH" signs on behalf of "HAP", which it names as the carrier, and does not state the capacity in which it signs',
+    );
+  });
+
+  it("TA 890: «ROH as agent on behalf of HAP – the Carrier» es la forma correcta", () => {
+    const r = conFirma("ROH as agent on behalf of HAP - the Carrier");
+    expect(r?.estado).toBe("OK");
+    expect(r?.evidencia).toMatch(/agente nombrado/);
+  });
+
+  it("TA 890: y una redacción que no se entiende sigue sin rechazarse", () => {
+    expect(conFirma("ROH for HAP - the Carrier")?.estado).toBe("ATENCION");
+    expect(conFirma("STAMPED AND SIGNED")?.estado).toBe("ATENCION");
+  });
+
   /** El mismo bloque de firma sobre un conocimiento sujeto a contrato de fletamento (art. 22). */
   const enFletamento = (firma: string) =>
     conFirma(firma, { charterParty: campo("SUBJECT TO CHARTER PARTY DATED 01-MAR-2025") });
