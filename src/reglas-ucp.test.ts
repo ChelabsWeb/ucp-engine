@@ -2447,6 +2447,53 @@ describe("el seguro fechado después del embarque (art. 28 e)", () => {
       expect(conSeguro({ vigenciaSeguro: campo("WAREHOUSE TO WAREHOUSE") })?.estado).toBe("ATENCION");
     });
   });
+
+  /**
+   * La póliza que no trae más fecha que la de su contrafirma (Opinión R 767 / TA 732)
+   *
+   * *«Absent any other date stated to be an issuance date or effective date of insurance, the
+   * countersignature date serves as evidence of the effective date of the insurance coverage. The document
+   * is compliant.»* El motor contestaba «no se leyó la fecha del seguro».
+   */
+  describe("la contrafirma como fecha de vigencia (R 767)", () => {
+    /* La leyenda de la Opinión, con la fecha trasladada a la del embarque de este bloque: 8 de abril. */
+    const LEYENDA = (fecha: string) =>
+      `NOT VALID UNLESS COUNTERSIGNED BY THE INSURED OR THE INSURANCE COMPANY - COUNTERSIGNED AT ... DATE: ${fecha}`;
+    const sinFecha = (vigencia: string, extra: Partial<CamposDoc> = {}) =>
+      conSeguro({ fechaSeguro: campo("", 0), vigenciaSeguro: campo(vigencia), ...extra });
+
+    it("contrafirmada el día del embarque y sin otra fecha: cumple, y lo dice con la Opinión", () => {
+      const r = sinFecha(LEYENDA("08/04/2025"));
+      expect(r?.estado).toBe("OK");
+      expect(r?.evidencia).toContain("contrafirmado el 08-abr-25");
+      expect(r?.evidencia).toContain("R 767");
+      expect(quedaEspanol(textoEnIngles(r?.evidencia ?? "")), textoEnIngles(r?.evidencia ?? "")).toBeNull();
+    });
+
+    it("contrafirmada después del embarque va a verificar: no se sabe si falta la fecha o no se leyó", () => {
+      const r = sinFecha(LEYENDA("11/04/2025"));
+      expect(r?.estado).toBe("ATENCION");
+      expect(r?.evidencia).toContain("es posterior al embarque");
+      expect(quedaEspanol(textoEnIngles(r?.evidencia ?? "")), textoEnIngles(r?.evidencia ?? "")).toBeNull();
+    });
+
+    it("la leyenda sin fecha no es una fecha: sigue faltando el dato", () => {
+      const r = sinFecha("NOT VALID UNLESS COUNTERSIGNED BY THE INSURED OR THE INSURANCE COMPANY");
+      expect(r?.estado).toBe("ATENCION");
+      expect(r?.evidencia).toContain("no se leyó la fecha del seguro");
+    });
+
+    it("con fecha de emisión, manda la de emisión: la Opinión habla de cuando no hay otra", () => {
+      const r = conSeguro({ fechaSeguro: campo("10-abr-25"), vigenciaSeguro: campo(LEYENDA("08/04/2025")) });
+      expect(r?.estado).toBe("DISCREPANCIA");
+      expect(r?.evidencia).not.toContain("R 767");
+    });
+
+    it("y con una frase de inicio de cobertura, manda esa", () => {
+      const r = sinFecha(`COVER EFFECTIVE FROM 05-APR-2025. ${LEYENDA("11/04/2025")}`);
+      expect(r?.evidencia ?? "").not.toContain("R 767");
+    });
+  });
 });
 
 /**

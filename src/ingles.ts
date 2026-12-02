@@ -1813,6 +1813,15 @@ const REEMPLAZOS: [RegExp, string][] = [
     /^el campo 48 dice (.+) y no se le pudo leer un plazo: el examen usó los 21 días del artículo 14 \(c\) para la cuenta, pero si esa redacción fija otro plazo manda el crédito\. Verificar a mano$/g,
     "field 48 reads $1 and no period could be read from it: the examination used the 21 days of article 14 (c) for the count, but if that wording stipulates a different period the credit governs. Check by hand",
   ],
+  /* R 767: la contrafirma como fecha de vigencia del seguro */
+  [
+    /^el documento no trae fecha de emisión y está contrafirmado el (.+) · embarque (.+) — a falta de otra fecha, la de la contrafirma es la de vigencia del seguro, y no es posterior al embarque \(Opinión R 767 de la ICC\)$/g,
+    "the document bears no date of issuance and is countersigned on $1 · shipment $2 — absent any other date, the countersignature date is the effective date of the insurance, and it is not later than the date of shipment (ICC Opinion R 767)",
+  ],
+  [
+    /^el documento no trae fecha de emisión y está contrafirmado el (.+) · embarque (.+) — a falta de otra fecha, la de la contrafirma es la de vigencia del seguro \(Opinión R 767 de la ICC\), y es posterior al embarque: verificar a mano que el papel no traiga una fecha de emisión o de inicio de cobertura anterior$/g,
+    "the document bears no date of issuance and is countersigned on $1 · shipment $2 — absent any other date, the countersignature date is the effective date of the insurance (ICC Opinion R 767), and it is later than the date of shipment: check by hand that the document does not bear an earlier date of issuance or of commencement of cover",
+  ],
   /* TA 908rev: el seguro que declara desde cuándo cubre */
   [
     / — el documento declara la cobertura desde (.+), que no es posterior al embarque, y el artículo lo admite \(Opinión TA 908rev\)$/g,
