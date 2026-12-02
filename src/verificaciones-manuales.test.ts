@@ -65,6 +65,37 @@ describe("lo que queda del lado humano", () => {
     }
   });
 
+  /*
+   * El crédito que prohíbe los errores de tipeo (laudo **DOCDEX 249**): el rechazo por «avarage», «ninty» y
+   * «discharing» fue válido porque el crédito lo había pactado, y las cinco palabras estaban en texto libre
+   * que ningún campo lleva. El motor no las ve; lo que tiene que hacer es decir que hay que mirarlas.
+   */
+  describe("el crédito que prohíbe los errores de tipeo (DOCDEX 249)", () => {
+    const CLAUSULA =
+      "TYPOGRAPHICAL AND/OR SPELLING ERRORS, NOT BE CONSIDERED AS DISCREPANCIES EXCEPT IN VALUE, UNIT PRICE, GOODS DESCRIPTION AND QUANTITY. BUT FOR BILLS OF LADING, CERTIFICATE OF ORIGIN AND ALL CERTIFICATES IS PROHIBITED SHOWING ANY TYPING ERROR";
+    const con = (condiciones: string[]) =>
+      verificacionesManuales({ lc: { ...LC, condicionesAdicionales: condiciones }, docs: DOCS }).find(
+        (x) => x.id === "tipeo-prohibido",
+      );
+
+    it("con la cláusula, pide revisar la ortografía y cita la frase que prohíbe — no la mitad benévola", () => {
+      const v = con(["ALL DOCUMENTS IN ENGLISH", CLAUSULA]);
+      expect(v?.fuente).toBe("47A · laudo DOCDEX 249");
+      expect(v?.porQue).toContain(
+        '"BUT FOR BILLS OF LADING, CERTIFICATE OF ORIGIN AND ALL CERTIFICATES IS PROHIBITED SHOWING ANY TYPING ERROR"',
+      );
+      expect(v?.porQue).not.toContain("NOT BE CONSIDERED AS DISCREPANCIES");
+      for (const t of [v?.que ?? "", v?.porQue ?? ""]) {
+        expect(quedaEspanol(textoEnIngles(t)), textoEnIngles(t)).toBeNull();
+      }
+    });
+
+    it("la mitad benévola sola no pide nada: es lo que la práctica ya dice", () => {
+      expect(con(["TYPOGRAPHICAL ERRORS ARE NOT TO BE CONSIDERED AS DISCREPANCIES"])).toBeUndefined();
+      expect(con([])).toBeUndefined();
+    });
+  });
+
   it("con un documento de transporte agrega contar los originales que llegaron", () => {
     const v = verificacionesManuales({ lc: LC, docs: DOCS }).find((x) => x.id === "juego-fisico");
     expect(v?.documentos).toEqual(["BL MVD0990117"]);

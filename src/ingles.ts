@@ -1782,6 +1782,25 @@ const REEMPLAZOS: [RegExp, string][] = [
     /^41A: el crédito está disponible con este banco — una autorización para honrar o negociar no le impone obligación de hacerlo; si honra, el emisor tiene que reembolsarle \(7 c\)$/g,
     "41A: the credit is available with this bank — an authorisation to honour or negotiate imposes no obligation on it to do so; if it honours, the issuing bank must reimburse it (7 (c))",
   ],
+  /* Laudo DOCDEX 249: el crédito que prohíbe los errores de tipeo. En pedazos alrededor de la frase citada. */
+  [/ — y este crédito prohíbe los errores de tipeo: (?=\u0000)/g, " — and this credit prohibits typing errors: "],
+  [
+    /; si la cláusula alcanza a este documento, es discrepancia \(laudo DOCDEX 249\)$/g,
+    "; if the clause extends to this document, it is a discrepancy (DOCDEX Decision 249)",
+  ],
+  [
+    /\bdifieren en lo que parece un error de tipeo, y si eso es discrepancia lo deciden los tribunales caso por caso — en Beyene v Irving Trust «Soran» por «Sofan» sí lo fue, en Hing Yip v Daiwa «Industrial» por «Industries» no: verificar a mano(?= — y este crédito| — and this credit)/g,
+    "they differ in what looks like a typing error, and whether that is a discrepancy is decided by the courts case by case — in Beyene v Irving Trust «Soran» for «Sofan» it was, in Hing Yip v Daiwa «Industrial» for «Industries» it was not: check by hand",
+  ],
+  [
+    /^Revisar la ortografía de los documentos que la cláusula nombra: este crédito prohíbe los errores de tipeo$/g,
+    "Check the spelling of the documents the clause names: this credit prohibits typing errors",
+  ],
+  [/^el crédito dice (?=\u0000\d+\u0000, y eso apaga)/g, "the credit states "],
+  [
+    /, y eso apaga la tolerancia de la práctica a una palabra mal escrita: el panel declaró válido un rechazo por tres\. El motor compara los datos que extrae y no lee el texto libre de los documentos$/g,
+    ", and that switches off the tolerance of standard practice for a misspelt word: the panel upheld a refusal over three of them. The engine compares the data it extracts and does not read the free text of the documents",
+  ],
   /* La nota del nombre que difiere en un tipeo, con las dos sentencias (ver `NOTA_TIPEO_DE_NOMBRE`) */
   [
     /\bdifieren en lo que parece un error de tipeo, y si eso es discrepancia lo deciden los tribunales caso por caso — en Beyene v Irving Trust «Soran» por «Sofan» sí lo fue, en Hing Yip v Daiwa «Industrial» por «Industries» no: verificar a mano$/g,

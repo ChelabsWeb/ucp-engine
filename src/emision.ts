@@ -1,7 +1,7 @@
 import { corto } from "./certificados";
 import { claveDoc } from "./consistencia";
 import { parseFecha } from "./fechas";
-import { comparaISBP } from "./isbp";
+import { comparaISBP, TIPEO_PROHIBIDO } from "./isbp";
 import { diasPresentacion, importeFluctuaPorElCredito, limitePresentacion, plazoHastaElVencimiento } from "./lc";
 import { modoDeHonrar } from "./mt750";
 import { A_LA_ORDEN_DE, CONSIGNADO_A, EXIGE_ENDOSO_EN_BLANCO, hastaLaDescripcion } from "./presentacion";
@@ -143,19 +143,6 @@ function deduceDelCobro(c: string): boolean {
   if (/\bdiscrepanc\w*\s+fee|\bfee\b|\bcharges?\b|\bcommission/i.test(c)) return false;
   return DEDUCE_RECLAMO.test(c) || RECLAMO_SE_DEDUCE.test(c) || DEDUCE_POR_EL_ORDENANTE.test(c);
 }
-
-/**
- * La cláusula que prohíbe los errores de tipeo, que apaga el párrafo A23 de la ISBP.
- *
- * Dos direcciones y **solo una se marca**: «typographical errors are not to be considered as
- * discrepancies» es la mitad benévola —lo que la ISBP ya dice— y no se toca; «is prohibited showing any
- * typing error» es la que convierte una palabra mal escrita en un rechazo.
- *
- * Sin huecos abiertos y con la ventana acotada, por lo que costó `importeFluctuaPorElCredito`: un 47A
- * largo con un patrón de backtracking catastrófico colgó el motor diecisiete minutos.
- */
-const TIPEO_PROHIBIDO =
-  /\b(?:typograph\w*|spelling|typing)\b[^.;]{0,80}?\b(?:is\s+prohibited|are\s+prohibited|prohibited|not\s+acceptable|not\s+allowed)\b|\b(?:is\s+prohibited|are\s+prohibited|prohibited|not\s+acceptable|not\s+allowed)\b[^.;]{0,80}?\b(?:typograph\w*|spelling|typing)\s+error/i;
 
 /** Frases que la práctica manda descartar porque no significan nada. */
 const SIN_SIGNIFICADO = [

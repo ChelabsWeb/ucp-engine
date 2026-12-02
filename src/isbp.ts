@@ -247,6 +247,41 @@ export function comparaISBP(a: string, b: string): VeredictoISBP {
 /* ────────── El nombre de una parte: tres bandas, porque los tribunales se dividen ────────── */
 
 /**
+ * La cláusula que prohíbe los errores de tipeo, que apaga el párrafo A23 de la ISBP.
+ *
+ * Dos direcciones y **solo una se marca**: «typographical errors are not to be considered as
+ * discrepancies» es la mitad benévola —lo que la ISBP ya dice— y no se toca; «is prohibited showing any
+ * typing error» es la que convierte una palabra mal escrita en un rechazo.
+ *
+ * Sin huecos abiertos y con la ventana acotada, por lo que costó `importeFluctuaPorElCredito`: un 47A
+ * largo con un patrón de backtracking catastrófico colgó el motor diecisiete minutos.
+ */
+export const TIPEO_PROHIBIDO =
+  /\b(?:typograph\w*|spelling|typing)\b[^.;]{0,80}?\b(?:is\s+prohibited|are\s+prohibited|prohibited|not\s+acceptable|not\s+allowed)\b|\b(?:is\s+prohibited|are\s+prohibited|prohibited|not\s+acceptable|not\s+allowed)\b[^.;]{0,80}?\b(?:typograph\w*|spelling|typing)\s+error/i;
+
+/**
+ * La frase del crédito que prohíbe los errores de tipeo, textual, o `null` si no hay ninguna.
+ *
+ * La usa el examen para decir lo que el motor no puede aplicar solo: el laudo **DOCDEX 249** declaró
+ * válido el rechazo por «avarage», «ninty» y «discharing» porque el crédito lo había pactado así, y la
+ * tolerancia de la práctica al error de tipeo —la que este motor aplica a los nombres— es **una regla por
+ * omisión que un crédito puede apagar**. Devuelve la frase y no un sí o un no, porque la cláusula casi
+ * nunca es general: la de ese laudo nombra tres clases de documento y exceptúa cuatro datos, y a qué
+ * papel alcanza se ve leyéndola.
+ */
+export function fraseQueProhibeElTipeo(condiciones: string[] | null | undefined): string | null {
+  for (const c of condiciones ?? []) {
+    const m = TIPEO_PROHIBIDO.exec(c);
+    if (!m) continue;
+    const desde = Math.max(c.lastIndexOf(".", m.index), c.lastIndexOf(";", m.index)) + 1;
+    const resto = c.slice(m.index + m[0].length).search(/[.;]/);
+    const hasta = resto === -1 ? c.length : m.index + m[0].length + resto;
+    return c.slice(desde, hasta).replace(/\s+/g, " ").trim();
+  }
+  return null;
+}
+
+/**
  * La nota que acompaña a un nombre que difiere en lo que parece un tipeo.
  *
  * Va acá y no escrita en cada regla para que las reglas no puedan decir cosas distintas sobre el mismo

@@ -8,7 +8,7 @@ import {
   revisarEnmienda,
 } from "./enmienda-vigencia";
 import { aplicarEnmienda, type Enmienda } from "./enmiendas";
-import { ablandarPorISBP } from "./isbp";
+import { ablandarPorISBP, fraseQueProhibeElTipeo, NOTA_TIPEO_DE_NOMBRE } from "./isbp";
 import { reglasDeMaqueta } from "./maqueta";
 import { prepararCampos } from "./numeros";
 import { type PapelDelBanco, papelDelBanco, reglasDelPapel } from "./papel";
@@ -296,7 +296,29 @@ export function examinarPresentacion(input: {
    */
   const papel = papelDeLaEntrada(input);
   const delPapel = papel ? reglasDelPapel(papel, { conforme: faltan === 0 && discrepancias === 0 }) : [];
-  const reglas = [...sinElPapel, ...delPapel];
+  /*
+   * **El crédito que prohíbe los errores de tipeo (laudo DOCDEX 249).**
+   *
+   * Un nombre que difiere en lo que parece un tipeo sale a verificar, con las dos sentencias que lo
+   * deciden en sentidos opuestos. Esa prudencia supone la regla por omisión de la práctica, y un crédito
+   * puede apagarla: *«is prohibited showing any typing error»*. El panel de ese laudo lo hizo valer aunque
+   * escribió su «strong disapproval» de la cláusula — *«words differently typed are usually not to be
+   * considered discrepancies … and become "discrepancies" due to the amendment in hand»*.
+   *
+   * **No se convierte en DISCREPANCIA, y el motivo es el alcance**: la cláusula casi nunca es general —la
+   * del laudo nombra los conocimientos, el certificado de origen y los certificados de dos emisores, y
+   * deja afuera el resto— y decidir si alcanza a **este** papel es leer la frase. Lo que no puede pasar es
+   * que el examen diga «lo deciden los tribunales caso por caso» sin decir que este crédito ya lo decidió.
+   */
+  const prohibeTipeo = fraseQueProhibeElTipeo(input.lc.condicionesAdicionales);
+  const reglas = [...sinElPapel, ...delPapel].map((r) =>
+    prohibeTipeo && r.evidencia.endsWith(NOTA_TIPEO_DE_NOMBRE)
+      ? {
+          ...r,
+          evidencia: `${r.evidencia} — y este crédito prohíbe los errores de tipeo: "${prohibeTipeo}"; si la cláusula alcanza a este documento, es discrepancia (laudo DOCDEX 249)`,
+        }
+      : r,
+  );
 
   /*
    * El examen compuesto cuenta sobre **todas** las reglas, no solo las del precheck.
