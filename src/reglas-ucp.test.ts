@@ -3308,7 +3308,7 @@ describe("el buque de la anotación de a bordo (R 350 contra TA 743rev)", () => 
     });
 
     it("la casilla en blanco, con una raya o con el mismo buque no dice nada", () => {
-      for (const vacio of ["", "-", "N/A", "NIL", "OCEAN PEARL"]) {
+      for (const vacio of ["", "-", "N/A", "NIL", "NONE", "NO", "NOT APPLICABLE", "OCEAN PEARL"]) {
         expect(conPre("SHIPPED ON BOARD 20-AUG-2026", vacio), vacio).toBeUndefined();
       }
     });
