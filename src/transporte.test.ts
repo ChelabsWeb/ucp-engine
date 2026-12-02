@@ -120,6 +120,25 @@ describe("el buque que nombra la anotación de a bordo", () => {
     expect(buqueDeLaAnotacion(anotacion, buque, puerto).sobra).toEqual([]);
   });
 
+  /*
+   * Los casilleros de la Opinión R 458, anonimizados como ella los escribe: «Vessel M» de pre-acarreo y
+   * «Vessel P» oceánico. Con «VESSEL» contando como palabra del nombre, la anotación que nombra al M
+   * nombraba también al P.
+   */
+  it("«VESSEL» no es parte del nombre: «the Vessel M» no nombra al «VESSEL P» (R 458)", () => {
+    const anotacion = "LADEN ON BOARD THE VESSEL M, MAY 9, 1999. PORT OF LOADING BANGKOK, THAILAND";
+    expect(buqueDeLaAnotacion(anotacion, "VESSEL P", "SINGAPORE").nombraAlBuque).toBe(false);
+    expect(buqueDeLaAnotacion(anotacion, "VESSEL M", "SINGAPORE").nombraAlBuque).toBe(true);
+    expect(buqueDeLaAnotacion("SHIPPED ON BOARD VESSEL MX", "VESSEL M", null).nombraAlBuque).toBe(false);
+    /* El laudo DOCDEX 287: el casillero y la anotación escriben el viaje distinto, y es el mismo buque. */
+    expect(
+      buqueDeLaAnotacion("SHIPPED ON BOARD VESSEL A V.819W 10 OCT 2008", "VESSEL A V.819", null).nombraAlBuque,
+    ).toBe(true);
+    /* Y un nombre corto sigue valiendo entero, sin casar con un genérico suelto. */
+    expect(buqueDeLaAnotacion("SHIPPED ON BOARD ZIM 12 AT HAIFA", "ZIM 12", null).nombraAlBuque).toBe(true);
+    expect(buqueDeLaAnotacion("SHIPPED ON BOARD THE VESSEL 20-AUG-2026", "VESSEL 7", null).nombraAlBuque).toBe(false);
+  });
+
   it("y la anotación que nombra al buque con su prefijo también cuenta", () => {
     const r = buqueDeLaAnotacion("SHIPPED ON BOARD M/V EVER DELUXE ON 16-JUL-2013", "EVER DELUXE 0689-106E", null);
     expect(r.nombraAlBuque).toBe(true);

@@ -320,6 +320,24 @@ const PALABRAS_DE_LA_ANOTACION = new Set([
   "STATED",
   "HEREIN",
   "HEREON",
+  /*
+   * Y la variante de la Opinión **R 644**: *«Shipped on board in apparent good order and condition for
+   * carriage to the port of discharge»*. «CARRIAGE» salía como posible buque de pre-acarreo.
+   */
+  "CARRIAGE",
+  "DISCHARGE",
+  /*
+   * Y la remisión al casillero —«shipped on board **the vessel named above**», la leyenda del laudo
+   * DOCDEX 218—: con el marcador «VESSEL» delante, «NAMED» se tomaba por el nombre de otro buque y la
+   * regla **rechazaba** la leyenda preimpresa más corriente que hay.
+   */
+  "NAMED",
+  "ABOVE",
+  "MENTIONED",
+  "ABOVEMENTIONED",
+  "AFOREMENTIONED",
+  "AFORESAID",
+  "SAID",
 ]);
 
 /* Los meses, que son parte de la fecha y no nombran nada. */
@@ -344,10 +362,26 @@ export function buqueDeLaAnotacion(
    * Nombrarlo entero o nombrar todas sus palabras distintivas vale igual: una anotación puede
    * escribir «M/V EVER DELUXE» donde el casillero dice «EVER DELUXE 0689-106E».
    */
-  const distintivasDelBuque = palabras(nombre).filter((w) => w.length > 3 && !/\d/.test(w));
-  const nombraAlBuque =
-    (nombre.length > 1 && texto.includes(nombre)) ||
-    (distintivasDelBuque.length > 0 && distintivasDelBuque.every((w) => texto.includes(w)));
+  /*
+   * **Y «VESSEL» no distingue a ningún buque.** Las Opiniones anonimizan —«Vessel M», «Vessel P»— y con
+   * «VESSEL» contando como palabra distintiva, «Laden on board the Vessel M» nombraba también al «VESSEL
+   * P»: la regla afirmaba que la anotación de R 458 daba cuenta del oceánico cuando nombra al de
+   * pre-acarreo. Un nombre que solo trae genéricos se busca entero y como palabra, no por pedazos.
+   */
+  const distintivasDelBuque = palabras(nombre).filter(
+    (w) => w.length > 3 && !/\d/.test(w) && !/^(?:VESSEL|BUQUE)$/.test(w),
+  );
+  /*
+   * El nombre que solo trae genéricos —«VESSEL A V.819»— se busca por sus palabras sin número, en orden y
+   * como palabras: así «VESSEL A V.819W» lo nombra (laudo DOCDEX 287, el viaje escrito distinto) y «VESSEL
+   * MX» no nombra al «VESSEL M».
+   */
+  const todas = palabras(nombre);
+  const sinNumero = todas.filter((w) => !/\d/.test(w));
+  /* «VESSEL 7» no puede buscarse como «VESSEL» a secas: si lo que queda es solo el genérico, va entero. */
+  const nucleo = sinNumero.some((w) => !/^(?:VESSEL|BUQUE)$/.test(w)) ? sinNumero : todas;
+  const entero = nucleo.length > 0 && new RegExp(`(?:^|[^A-Z0-9])${nucleo.join("[^A-Z0-9]+")}(?![A-Z0-9])`).test(texto);
+  const nombraAlBuque = distintivasDelBuque.length > 0 ? distintivasDelBuque.every((w) => texto.includes(w)) : entero;
 
   const delPuerto = new Set(palabras(puertoDeCarga ?? ""));
   const sobra = palabras(texto).filter(

@@ -1332,7 +1332,23 @@ const NOTA_R355 =
   " — es un documento multimodal, así que ese casillero es el puerto de descarga del tramo oceánico y el lugar que nombra el crédito puede estar en el casillero de lugar de entrega o destino final, que el motor no lee: el inciso dice que el destino final del crédito **puede ser distinto** del puerto de descarga, y la Opinión R 355 declara que no hay discrepancia. Verificar en el papel el lugar de entrega";
 
 const NOTA_R638 =
-  " — es un documento multimodal, así que ese casillero es el puerto del tramo oceánico y el lugar que nombra el crédito puede estar en el casillero de lugar de recepción, que el motor no lee: la Opinión R 638 / TA 629 declara inválido el rechazo por esto. Verificar en el papel el lugar de recepción";
+  " — es un documento multimodal, así que ese casillero es el puerto del tramo oceánico y el lugar que nombra el crédito puede estar en el casillero de lugar de recepción, que no se leyó en este papel: la Opinión R 638 / TA 629 declara inválido el rechazo por esto. Verificar en el papel el lugar de recepción";
+
+/** Una casilla que el formulario trae y nadie llenó: «N/A», una raya, «NIL». No dice nada. */
+const CASILLA_EN_BLANCO = /^\s*(?:n\s*\/\s*a|nil|none|no|not\s+applicable|[-\u2013\u2014.*x]+)\s*$/i;
+
+/**
+ * El nombre de un puerto como lo escribe un 44E de verdad —«MONTEVIDEO PORT IN URUGUAY», «PORT OF
+ * BANGKOK», «BANGKOK, THAILAND»—: se corta en la coma o en el «in» que introduce el país y se sacan las
+ * palabras que no nombran nada. Y si una anotación las trae todas, la anotación nombra ese puerto.
+ */
+function anotacionNombraElPuerto(anotacion: string, puerto: string): boolean {
+  const delPuerto = norm(puerto.split(/,|\bin\b/i)[0] ?? "")
+    .split(" ")
+    .filter((w) => w.length > 2 && !GENERICAS_DE_LUGAR.has(w.toUpperCase()) && w !== "the");
+  const enLaAnotacion = new Set(norm(anotacion).split(" "));
+  return delPuerto.length > 0 && delPuerto.every((w) => enLaAnotacion.has(w));
+}
 
 function reglasLugares(
   doc: DocAnalizado,
@@ -1354,6 +1370,32 @@ function reglasLugares(
       enDoc
         ? (() => {
             const v = veredictoLugar(enDoc, delCredito, sufijo === "carga");
+            /*
+             * **Con la casilla «Place of receipt» leída, el aviso de R 638 se vuelve veredicto.**
+             *
+             * La Opinión dice dónde está el lugar que el crédito nombra —*«The fact that Umea is not shown
+             * as the port of loading but as place of receipt reflects the nature of the multimodal
+             * transport that occurred»*— y el inciso 19 (a) (iii) pide *«the place of dispatch, taking in
+             * charge or shipment … stated in the credit»*. Así que si el lugar de recepción **es** el del
+             * crédito, cumple; y si el papel trae la casilla y ni ella ni el puerto de carga son el lugar
+             * del crédito, ya no hay casillero sin mirar que pueda salvarlo. Sin la casilla leída queda
+             * el aviso de antes: saber menos no puede hacer que el motor concluya más.
+             */
+            const recepcion = esMultimodal && sufijo === "carga" ? val(doc, "lugarRecepcion") : null;
+            if (v.estado === "DISCREPANCIA" && recepcion && !CASILLA_EN_BLANCO.test(recepcion)) {
+              const r = veredictoLugar(recepcion, delCredito, true);
+              return regla(
+                id,
+                fuente,
+                `${cual} el que indica el crédito ("${delCredito}")`,
+                r.estado,
+                r.estado === "OK"
+                  ? `el casillero de puerto de carga dice "${enDoc}" y el de lugar de recepción dice "${recepcion}", que es el lugar del crédito: en un documento multimodal el puerto de carga es el del tramo oceánico (Opinión R 638 / TA 629 de la ICC)`
+                  : r.estado === "DISCREPANCIA"
+                    ? `el casillero de puerto de carga dice "${enDoc}" y el de lugar de recepción dice "${recepcion}": ninguno de los dos es el lugar que indica el crédito`
+                    : `el casillero de puerto de carga dice "${enDoc}" y el de lugar de recepción dice "${recepcion}"${r.nota}`,
+              );
+            }
             const ablanda = esMultimodal && v.estado === "DISCREPANCIA";
             const nota = sufijo === "carga" ? NOTA_R638 : NOTA_R355;
             return regla(
@@ -2284,12 +2326,7 @@ function reglasTransporte(
              * «PORT OF BANGKOK», «BANGKOK, THAILAND». Se corta en la coma o en el «in» que introduce el
              * país y se sacan las palabras que no nombran nada.
              */
-            const delPuerto = norm(puertoLC.split(/,|\bin\b/i)[0] ?? "")
-              .split(" ")
-              .filter((w) => w.length > 2 && !GENERICAS_DE_LUGAR.has(w.toUpperCase()) && w !== "the");
-            const enLaAnotacion = new Set(norm(anotacion).split(" "));
-            const laAnotacionDaElPuerto =
-              v.estado === "DISCREPANCIA" && delPuerto.length > 0 && delPuerto.every((w) => enLaAnotacion.has(w));
+            const laAnotacionDaElPuerto = v.estado === "DISCREPANCIA" && anotacionNombraElPuerto(anotacion, puertoLC);
             return regla(
               `ucp-20a-iii-${k}`,
               fuentePuertos,
@@ -2437,20 +2474,177 @@ function reglasTransporte(
    * el **lugar de recepción**, que sigue sin casilla en el esquema, así que el motor lo dice y no dictamina.
    */
   const preAcarreo = val(bl, "preAcarreo");
-  const hayPreAcarreo =
-    !!preAcarreo && !/^\s*(?:n\s*\/\s*a|nil|none|no|not\s+applicable|[-\u2013\u2014.*x]+)\s*$/i.test(preAcarreo);
+  const hayPreAcarreo = !!preAcarreo && !CASILLA_EN_BLANCO.test(preAcarreo);
   const preAcarreoEsBuque =
     hayPreAcarreo &&
     !/\b(?:truck|lorry|road|rail(?:way)?|train|wagon|barge|feeder\s+service|cami[oó]n|ferrocarril|tren)\b/i.test(
       preAcarreo,
     );
+  /*
+   * **Y la casilla «Place of receipt», que es lo que R 644 y R 755 deciden de verdad.**
+   *
+   * Las dos Opiniones transcriben el mismo párrafo —*«the document checker must be able to determine that
+   * the bill of lading appears to indicate that the shipped on board statement (pre-printed wording or by
+   * a separate notation) relates to loading on board the named vessel at the port of loading stated in the
+   * credit and not to any pre-carriage of the goods between a place of receipt or taking in charge and the
+   * port of loading»*— y concluyen las dos mitades:
+   *
+   * - **R 644 / TA 665rev**: *«If there is a place of receipt shown on the bill of lading and it is
+   *   different from the port of loading stated in the credit, then (b) will apply … **The requirements of
+   *   sub-article 20 (a) (ii) are not conditioned on both the pre-carriage and place of receipt fields
+   *   being completed** on the bill of lading. If the place of receipt is the same as that of the port of
+   *   loading stated in the credit, then any on board notation need only be dated.»* — y (b) es la
+   *   anotación fechada con el puerto de carga y el nombre del buque.
+   * - **R 755 / TA 679rev**: *«if the bill of lading evidences an inland place of receipt, the bill of
+   *   lading will require a dated on board notation bearing the name of the vessel and port of loading
+   *   stated in the credit, **even if the bill of lading is pre-printed "shipped on board in apparent good
+   *   order and condition ... " or similar**.»*
+   *
+   * Así que con la casilla leída hay tres salidas, y las tres son mecánicas:
+   *
+   * - **mismo lugar y sin pre-acarreo → OK**, y es la afirmación que R 644 trae con ejemplo: *«place of
+   *   receipt Hong Kong CY and port of loading Hong Kong, and the bill of lading does not evidence any
+   *   means of pre-carriage … they are to be deemed one and the same place»*. Con pre-acarreo declarado
+   *   esta regla calla: ahí habla `ucp-20a-ii-buque` (TA 858rev tiene la misma plaza y dos buques).
+   * - **lugar distinto y la anotación trae el buque y el puerto → OK.**
+   * - **lugar distinto y le falta alguno de los dos → DISCREPANCIA**, diciendo cuál. No se pregunta si el
+   *   lugar es «tierra adentro» —el motor no sabe geografía—: R 644 lo dice para cualquier lugar de
+   *   recepción distinto del puerto, y la anotación completa es justamente lo que lo vuelve «evidente».
+   *
+   * **«Distinto» lo decide `coincideLugar`**, con su condición mutua: «HONG KONG CY» y «HONG KONG» son el
+   * mismo lugar, «ICD BANGALORE» y «CHENNAI» no. El riesgo que queda es el de siempre con los lugares —el
+   * mismo puerto escrito con dos nombres, «JNPT» y «NHAVA SHEVA»— y por eso la evidencia pone los dos
+   * textos a la vista.
+   *
+   * **No corre sobre un fletamento:** el artículo 22 no tiene esta exigencia, y con «intended vessel»
+   * manda la otra rama del inciso. Y sin la casilla leída no se emite nada: es el estado de antes.
+   */
+  const lugarRecepcion = val(bl, "lugarRecepcion");
+  const puertoDelPapel = val(bl, "puertoEmbarque");
+  let dichoPorLaRecepcion = false;
+  if (
+    modo !== "FLETAMENTO" &&
+    onBoard &&
+    !intended &&
+    lugarRecepcion &&
+    !CASILLA_EN_BLANCO.test(lugarRecepcion) &&
+    puertoDelPapel
+  ) {
+    const TITULO = "La anotación de a bordo da el buque y el puerto de carga cuando la carga se recibió en otro lugar";
+    if (coincideLugar(lugarRecepcion, puertoDelPapel)) {
+      if (!hayPreAcarreo) {
+        out.push(
+          regla(
+            "ucp-20a-ii-recepcion",
+            "UCP 600 20a-ii",
+            TITULO,
+            "OK",
+            `el lugar de recepción "${lugarRecepcion}" y el puerto de carga "${puertoDelPapel}" son el mismo lugar y el documento no declara pre-acarreo: la anotación de a bordo solo necesita la fecha (Opinión R 644 de la ICC)`,
+          ),
+        );
+      }
+    } else {
+      const nombraPuerto =
+        anotacionNombraElPuerto(onBoard, puertoDelPapel) ||
+        (!!ctx.puertoEmbarque &&
+          !esZonaDeLugares(ctx.puertoEmbarque) &&
+          anotacionNombraElPuerto(onBoard, ctx.puertoEmbarque));
+      /*
+       * **Cuál** de los buques del papel es el correcto lo decide `ucp-20a-ii-buque`; acá alcanza con que
+       * la anotación nombre uno de los que el documento declara. En la Opinión R 458 —recepción en
+       * Bangkok, casillero de carga Singapore— la anotación «Laden on board the Vessel M … Port of loading
+       * Bangkok» nombra al de pre-acarreo y el conocimiento es aceptable.
+       */
+      const buqueNombrado = !buque
+        ? null
+        : buqueDeLaAnotacion(onBoard, buque, puertoDelPapel).nombraAlBuque
+          ? buque
+          : preAcarreoEsBuque && buqueDeLaAnotacion(onBoard, preAcarreo ?? "", puertoDelPapel).nombraAlBuque
+            ? preAcarreo
+            : false;
+      const nombraBuque = buqueNombrado === null ? null : buqueNombrado !== false;
+      const falta =
+        nombraBuque === false && !nombraPuerto
+          ? `ni el buque "${buque}" ni el puerto de carga`
+          : nombraBuque === false
+            ? `el buque "${buque}"`
+            : !nombraPuerto
+              ? "el puerto de carga"
+              : null;
+      dichoPorLaRecepcion = falta !== null;
+      out.push(
+        falta
+          ? regla(
+              "ucp-20a-ii-recepcion",
+              "UCP 600 20a-ii",
+              TITULO,
+              "DISCREPANCIA",
+              `el documento recibe la carga en "${lugarRecepcion}" y la embarca en "${puertoDelPapel}", y la anotación dice "${onBoard}", que no nombra ${falta}: con un lugar de recepción distinto del puerto de carga hace falta una anotación de a bordo fechada con el buque y el puerto de carga, aunque el documento traiga la leyenda de a bordo preimpresa (Opiniones R 644 y R 755 de la ICC)`,
+            )
+          : nombraBuque === null
+            ? regla(
+                "ucp-20a-ii-recepcion",
+                "UCP 600 20a-ii",
+                TITULO,
+                "ATENCION",
+                `el documento recibe la carga en "${lugarRecepcion}" y la embarca en "${puertoDelPapel}", y la anotación dice "${onBoard}", que nombra el puerto de carga; no se leyó el buque del documento: verificar que la anotación lo nombre (Opiniones R 644 y R 755 de la ICC)`,
+              )
+            : regla(
+                "ucp-20a-ii-recepcion",
+                "UCP 600 20a-ii",
+                TITULO,
+                "OK",
+                `el documento recibe la carga en "${lugarRecepcion}" y la embarca en "${puertoDelPapel}", y la anotación dice "${onBoard}", que nombra el buque "${buqueNombrado}" y el puerto de carga (Opiniones R 644 y R 755 de la ICC)`,
+              ),
+      );
+    }
+  }
+
   let dichoPorElPreAcarreo = false;
   if (onBoard && buque && !intended && preAcarreo && hayPreAcarreo && comparaISBP(preAcarreo, buque) === "DISTINTO") {
     const puerto = val(bl, "puertoEmbarque");
     const delOceanico = buqueDeLaAnotacion(onBoard, buque, puerto).nombraAlBuque;
     const delPreAcarreo = preAcarreoEsBuque && buqueDeLaAnotacion(onBoard, preAcarreo, puerto).nombraAlBuque;
     const TITULO = "La anotación de a bordo nombra el buque que salió del puerto de carga";
-    if (!delOceanico) {
+    /*
+     * **Y el buque de pre-acarreo es el correcto cuando es el que sale del puerto del crédito (R 458).**
+     *
+     * Crédito de Bangkok a Kuwait; casilleros «Pre-carriage by: Vessel M», «Place of receipt: Bangkok»,
+     * «Vessel: Vessel P», «Port of loading: Singapore»; y al pie «Laden on board the Vessel M, May 9, 1999.
+     * Port of loading Bangkok, Thailand». *«The inclusion of the on board notation which incorporates not
+     * only the name of the vessel but also the port of loading specified in the credit would render the
+     * bill of lading as being acceptable.»* El «named vessel» de R 350 es *«the vessel which leaves the port
+     * of loading»*, y el puerto de carga es **el del crédito**: si el casillero del papel dice otro puerto
+     * y la anotación da el del crédito junto con el buque de pre-acarreo, ese es el buque que salió de ahí.
+     * Sin esto, la regla rechazaba el conocimiento que R 458 declara aceptable — no se veía porque el caso
+     * no cargaba la casilla de pre-acarreo.
+     */
+    const elPreAcarreoSaleDelPuertoDelCredito =
+      delPreAcarreo &&
+      !!puerto &&
+      !!ctx.puertoEmbarque &&
+      !esZonaDeLugares(ctx.puertoEmbarque) &&
+      !coincideLugar(puerto, ctx.puertoEmbarque) &&
+      anotacionNombraElPuerto(onBoard, ctx.puertoEmbarque);
+    if (!delOceanico && elPreAcarreoSaleDelPuertoDelCredito) {
+      dichoPorElPreAcarreo = true;
+      out.push(
+        regla(
+          "ucp-20a-ii-buque",
+          "UCP 600 20a-ii",
+          TITULO,
+          "OK",
+          `la anotación dice "${onBoard}" y nombra al buque "${preAcarreo}" con el puerto de carga del crédito ("${ctx.puertoEmbarque}"): es el buque que sale del puerto que el crédito fija, aunque el casillero de puerto de carga diga "${puerto}" (Opinión R 458 de la ICC)`,
+        ),
+      );
+    } else if (!delOceanico && !preAcarreoEsBuque && dichoPorLaRecepcion) {
+      /*
+       * El aviso del pre-acarreo por camión pedía verificar lo que el lugar de recepción decide: si la regla
+       * de arriba ya dictaminó la discrepancia, repetirlo acá en ATENCION sería decir lo mismo dos veces y
+       * más flojo.
+       */
+      dichoPorElPreAcarreo = true;
+    } else if (!delOceanico) {
       dichoPorElPreAcarreo = true;
       out.push(
         delPreAcarreo
