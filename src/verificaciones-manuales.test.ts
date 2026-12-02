@@ -44,6 +44,27 @@ describe("lo que queda del lado humano", () => {
     expect(v?.documentos).toEqual(["Commercial invoice A 4401", "BL MVD0990117"]);
   });
 
+  /*
+   * Y las tres prácticas según quién emitió el papel (Opinión **R 533 / TA 103**): el transporte lo
+   * autentica el transportista o su agente, el de un tercero su emisor, y **el del beneficiario no se
+   * autentica** — salvo la letra, que es el párrafo 55 de la ISBP que el laudo DOCDEX 293 transcribe. El
+   * renglón decía «autenticada por quien emitió el documento» para todos, que sobre la factura del
+   * beneficiario es el rechazo que R 455 declara inválido.
+   */
+  it("la corrección se mira según quién emitió el papel, y la del beneficiario no se autentica", () => {
+    const v = verificacionesManuales({ lc: LC, docs: DOCS }).find((x) => x.id === "correcciones");
+    expect(v?.que).toContain("por el transportista o su agente");
+    expect(v?.que).toContain("por su emisor o por quien declare en qué calidad actúa por él");
+    expect(v?.que).toContain("Las de un documento del propio beneficiario no se autentican, salvo en la letra");
+    /* los dos frenos que la Opinión agrega, y que evitan un rechazo cada uno */
+    expect(v?.porQue).toContain("El sello de flete pagado y la anotación de a bordo no son correcciones");
+    expect(v?.porQue).toContain("no comprueba si quien corrigió por el emisor estaba autorizado");
+    expect(v?.porQue).toContain("R 533");
+    for (const t of [v?.que ?? "", v?.porQue ?? ""]) {
+      expect(quedaEspanol(textoEnIngles(t)), textoEnIngles(t)).toBeNull();
+    }
+  });
+
   it("con un documento de transporte agrega contar los originales que llegaron", () => {
     const v = verificacionesManuales({ lc: LC, docs: DOCS }).find((x) => x.id === "juego-fisico");
     expect(v?.documentos).toEqual(["BL MVD0990117"]);

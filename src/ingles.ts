@@ -2814,12 +2814,12 @@ const REEMPLAZOS: [RegExp, string][] = [
     "if the document states it was issued in more than one original, all of them must be presented, even where the credit asked for fewer; if it does not state how many were issued there is nothing to require of it, and the originals presented are taken to be all those issued (ICC Opinions R 359 and R 841)",
   ],
   [
-    /^Que toda corrección del original esté autenticada por quien emitió el documento y muestre por quién; en una copia no negociable no hace falta ni firma ni autenticación$/g,
-    "That every correction on an original is authenticated by the issuer of the document and shows by whom; on a non-negotiable copy neither signature nor authentication is required",
+    /^Que toda corrección del original muestre quién la hizo y esté autenticada: en un documento de transporte, por el transportista o su agente; en el de un tercero, por su emisor o por quien declare en qué calidad actúa por él\. Las de un documento del propio beneficiario no se autentican, salvo en la letra; y en una copia no negociable no hace falta ni firma ni autenticación$/g,
+    "That every correction on an original shows who made it and is authenticated: on a transport document, by the carrier or its agent; on a third party's document, by its issuer or by whoever states the capacity in which it acts for the issuer. Corrections on a document issued by the beneficiary itself need not be authenticated, except on the draft; and on a non-negotiable copy neither signature nor authentication is required",
   ],
   [
-    /^la marca de autenticación es física, y un sello o un chop de empresa vale como firma \(art\. 3\)$/g,
-    "the mark of authentication is physical, and a company stamp or chop counts as a signature (art. 3)",
+    /^la marca de autenticación es física, y un sello o un chop de empresa vale como firma \(art\. 3\)\. El sello de flete pagado y la anotación de a bordo no son correcciones, y el banco no comprueba si quien corrigió por el emisor estaba autorizado \(Opinión R 533 de la ICC\)$/g,
+    "the mark of authentication is physical, and a company stamp or chop counts as a signature (art. 3). A freight-paid stamp and an on board notation are not corrections, and the bank does not check whether whoever corrected on the issuer's behalf was authorised (ICC Opinion R 533)",
   ],
   [
     /^Que sellos, estampillas y anotaciones manuscritas se lean con claridad$/g,

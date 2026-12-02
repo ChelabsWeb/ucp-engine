@@ -103,8 +103,46 @@ export function verificacionesManuales(input: {
        * que cambió es el criterio con que las mira. Y lo que el párrafo ¶9 de la ISBP sí pide sobre un
        * original está en el laudo DOCDEX 227: la autenticación tiene que mostrar **por quién** se hizo.
        */
-      que: "Que toda corrección del original esté autenticada por quien emitió el documento y muestre por quién; en una copia no negociable no hace falta ni firma ni autenticación",
-      porQue: "la marca de autenticación es física, y un sello o un chop de empresa vale como firma (art. 3)",
+      /*
+       * **Y el renglón seguía diciendo una sola cosa para todos los papeles, cuando la práctica dice
+       * tres (Opinión R 533 / TA 103).** Es la Opinión que contesta la pregunta entera —«what is
+       * international standard banking practice with regard to corrections on documents?»— y la parte
+       * según **quién emitió** el papel:
+       *
+       * > **Transport documents** — … «this stamp should clearly indicate either the name of the shipping
+       * > company or their agents and be duly visaed or signed by them» … «it should be clear who has
+       * > corrected the document and on what authority» … **The adding of a freight paid stamp or an
+       * > annotation of an on board date are not considered to be additions.**
+       * >
+       * > **Documents issued by the beneficiary** — **Corrections do not need to be authenticated by the
+       * > beneficiary.**
+       * >
+       * > **Documents issued by a party other than the beneficiary** — These documents must be corrected
+       * > by the issuer and clearly show who has made the correction. If the correction is made by someone
+       * > other than the issuer (i.e., agent), then this must be annotated with a declaration of the
+       * > capacity of the person(s) making the correction in relation to the issuer. **It will not be the
+       * > responsibility of the banks to ascertain whether or not the person(s) was authorized** to make
+       * > the correction on behalf of the issuer.
+       *
+       * El texto anterior —«toda corrección del original autenticada por quien emitió el documento»—
+       * empujaba a dos rechazos que esta Opinión no admite: pedirle al **beneficiario** que autentique
+       * las correcciones de su propia factura (lo mismo que dice R 455, que ya está en el banco de
+       * pruebas), y tratar un **sello de flete pagado** o una **anotación de a bordo** como un agregado
+       * sin autenticar.
+       *
+       * **Dos cosas que se dejaron afuera, a propósito:**
+       *
+       * - **la letra es la excepción del beneficiario**, y va dicha: el laudo DOCDEX 293 transcribe el
+       *   párrafo 55 de la ISBP 681 —«Corrections and alterations on a draft, if any, must appear to have
+       *   been authenticated by the drawer»—;
+       * - **lo que R 533 dice de los documentos legalizados no se copia.** La Opinión es de las UCP 500 y
+       *   dice que el banco no averigua si la corrección fue antes o después de la legalización; la
+       *   práctica posterior pide más sobre esos papeles y no hay texto abierto para citarla, así que el
+       *   renglón no afirma nada sobre ellos.
+       */
+      que: "Que toda corrección del original muestre quién la hizo y esté autenticada: en un documento de transporte, por el transportista o su agente; en el de un tercero, por su emisor o por quien declare en qué calidad actúa por él. Las de un documento del propio beneficiario no se autentican, salvo en la letra; y en una copia no negociable no hace falta ni firma ni autenticación",
+      porQue:
+        "la marca de autenticación es física, y un sello o un chop de empresa vale como firma (art. 3). El sello de flete pagado y la anotación de a bordo no son correcciones, y el banco no comprueba si quien corrigió por el emisor estaba autorizado (Opinión R 533 de la ICC)",
       documentos: todos,
     },
     {
