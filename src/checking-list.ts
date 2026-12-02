@@ -212,6 +212,51 @@ export interface AvisoRechazo {
 }
 
 /**
+ * El motivo de rechazo de un hallazgo, redactado como motivo.
+ *
+ * El título de una regla dice lo que el crédito o las UCP **piden** —«Presentada dentro de 21 días del BL y
+ * antes del vencimiento»—, que es lo que conviene leer en la mesa al lado de su estado. En un aviso de
+ * rechazo ese mismo texto, solo, **afirma que la presentación cumple**: el campo 77J del MT734 salía con
+ * «2. Presented within 21 days of the bill of lading date and before expiry» y «3. The total drawn does not
+ * exceed the credit». El 16 (c) (ii) pide *«each discrepancy in respect of which the bank refuses»*, y la
+ * lista es final (Opinión R 431: *«one opportunity in which to give the reason(s) for refusal»*): un motivo
+ * que se lee al revés es un motivo mal dado.
+ *
+ * Cuatro formas, de la más específica a la general:
+ *
+ * - **las clásicas llevan el nombre que un banco les da** —presentación tardía, crédito vencido, embarque
+ *   tardío, crédito excedido—, seguido de los hechos;
+ * - **el documento que no está en el paquete**: «Not presented» y la línea del 46A;
+ * - **el cruce entre documentos** ya dice el hecho en el título —«invoice says X, bill of lading says Y»— y
+ *   va tal cual; su evidencia es un consejo al beneficiario y no va en un mensaje entre bancos;
+ * - **el resto**: «Not complied with» delante de la exigencia, y lo que el documento dice si es breve.
+ *
+ * Los hechos son la evidencia hasta la primera raya: lo que sigue es la explicación o la cita, que en la mesa
+ * sirve y en un 77J de cincuenta renglones no entra.
+ */
+const MOTIVOS_CLASICOS: [RegExp, string][] = [
+  [/^plazo$/, "Late presentation"],
+  [/^giro-vencimiento$/, "Presented after the expiry of the credit"],
+  [/^ultimo-embarque$/, "Late shipment"],
+  [/^(giro-saldo|fac-monto)$/, "Credit overdrawn"],
+];
+
+/** Hasta dónde entran los hechos en el motivo: más largo que esto es una explicación, no un hecho. */
+const MAX_HECHOS = 160;
+
+export function motivoDeRechazo(regla: ReglaPresentacion, opciones: { conHechos?: boolean } = {}): string {
+  const x = reglaEnIngles(regla);
+  const hechos = opciones.conHechos === false ? "" : ((x.evidencia ?? "").split(" — ")[0] ?? "").trim();
+  if (regla.estado === "FALTA" && /^(Not in the set|No está en el paquete)\b/.test(x.evidencia ?? "")) {
+    return `Not presented: ${x.regla}`;
+  }
+  const clasico = MOTIVOS_CLASICOS.find(([re]) => re.test(regla.id))?.[1];
+  if (clasico) return hechos ? `${clasico}: ${hechos}` : clasico;
+  if (/: .*\b(says|states)\b/.test(x.regla)) return `Conflicting data: ${x.regla}`;
+  return `Not complied with: ${x.regla}${hechos && hechos.length <= MAX_HECHOS ? ` - ${hechos}` : ""}`;
+}
+
+/**
  * El aviso único del artículo 16(c).
  *
  * Tiene que decir tres cosas y las tres van, en este orden: que se rechaza, **cada** discrepancia
@@ -236,7 +281,7 @@ export function avisoDeRechazo(
     .filter((x) => x.estado === "DISCREPANCIA" || x.estado === "FALTA")
     // Cada discrepancia invocada va en inglés: el 16(c) exige que esté expresada, y una que el
     // destinatario no entiende no está expresada.
-    .map(reglaEnIngles);
+    .map((cruda) => ({ ...reglaEnIngles(cruda), cruda }));
   if (motivos.length === 0) return null;
 
   const limite = sumarHabiles(opciones.fechaPresentacion, 5);
@@ -262,8 +307,16 @@ export function avisoDeRechazo(
 
   // ii) cada discrepancia por la que rechaza
   motivos.forEach((m, i) => {
-    linea(`${String(i + 1).padStart(2, " ")}. ${m.regla}`);
-    if (m.evidencia) linea(`    ${m.evidencia}`);
+    // El motivo y no el título de la regla: el título es la exigencia, y solo afirmaría que cumple.
+    const motivo = motivoDeRechazo(m.cruda, { conHechos: false });
+    const esCruce = motivo.startsWith("Conflicting data: ");
+    for (const [k, l] of envolver(motivo, 92).entries()) {
+      linea(k === 0 ? `${String(i + 1).padStart(2, " ")}. ${l}` : `    ${l}`);
+    }
+    /* La evidencia de un cruce entre documentos es un consejo al beneficiario —«Align the description of
+       the packages before presenting»—, que sirve en la mesa y no va en un aviso que firma un banco: el
+       hecho ya está entero en el motivo. */
+    if (m.evidencia && !esCruce) linea(`    ${m.evidencia}`);
     linea(`    (${m.fuente})`);
   });
   linea();

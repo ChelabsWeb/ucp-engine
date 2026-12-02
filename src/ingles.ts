@@ -523,16 +523,28 @@ const REEMPLAZOS: [RegExp, string][] = [
     "a forwarding agent's receipt evidences that the goods were received and not that shipment occurred between two places, so the articles' requirements are not asked of it — the place of delivery included — and the data is compared under sub-article 14 (d)",
   ],
   [
-    /^El lugar de (salida|destino) de la copia no contradice al del crédito$/g,
-    "The place of $1 on the copy does not conflict with the credit's",
+    /^El lugar de salida de la copia no contradice al del crédito$/g,
+    "The place of departure on the copy does not conflict with the credit's",
   ],
   [
-    /^El lugar de (salida|destino) de la copia no contradice al del crédito \((.+)\)$/g,
-    "The place of $1 on the copy does not conflict with the credit's ($2)",
+    /^El lugar de destino de la copia no contradice al del crédito$/g,
+    "The place of destination on the copy does not conflict with the credit's",
   ],
   [
-    /^no se leyó el lugar de (salida|destino) en el documento: verificar a mano$/g,
-    "the place of $1 was not read on the document: check by hand",
+    /^El lugar de salida de la copia no contradice al del crédito \((.+)\)$/g,
+    "The place of departure on the copy does not conflict with the credit's ($1)",
+  ],
+  [
+    /^El lugar de destino de la copia no contradice al del crédito \((.+)\)$/g,
+    "The place of destination on the copy does not conflict with the credit's ($1)",
+  ],
+  [
+    /^no se leyó el lugar de salida en el documento: verificar a mano$/g,
+    "the place of departure was not read on the document: check by hand",
+  ],
+  [
+    /^no se leyó el lugar de destino en el documento: verificar a mano$/g,
+    "the place of destination was not read on the document: check by hand",
   ],
   /* Laudos DOCDEX 319 y 238: el 14 (c) no impone plazo si la presentación no trae documento de transporte */
   [/^Plazo de presentación del artículo 14 \(c\)$/g, "Presentation period under sub-article 14 (c)"],
@@ -3078,18 +3090,23 @@ const MESES_IN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
  * de comillas, que es lo que el documento dice y reformatearlo sería cambiar la cita.
  */
 export function cifrasEnIngles(texto: string): string {
-  return texto
-    .replace(/\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b/g, (n) =>
-      n
-        .replace(/\./g, "\u0001")
-        .replace(/,/g, ".")
-        .replace(/\u0001/g, ","),
-    )
-    .replace(/\b(\d+),(\d+)(?=\s*(?:%|(?:pct|kg|kgs|mt|mts|tn|usd|eur|gbp)\b))/gi, "$1.$2")
-    .replace(/\b(\d{1,2})-([a-záéíóú]{3})-(\d{2,4})\b/gi, (todo, d: string, mes: string, a: string) => {
-      const i = MESES_ES.indexOf(mes.toLowerCase());
-      return i === -1 ? todo : `${d}-${MESES_IN[i]}-${a}`;
-    });
+  return (
+    texto
+      .replace(/\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b/g, (n) =>
+        n
+          .replace(/\./g, "\u0001")
+          .replace(/,/g, ".")
+          .replace(/\u0001/g, ","),
+      )
+      .replace(/\b(\d+),(\d+)(?=\s*(?:%|(?:pct|kg|kgs|mt|mts|tn|usd|eur|gbp)\b))/gi, "$1.$2")
+      /* «USD 0,00 girados»: un importe sin miles lleva la moneda delante y la regla de arriba, que la busca
+       detrás, no lo veía. Salía «USD 0,00 drawn + USD 8,800.00 of this presentation». */
+      .replace(/\b([A-Z]{3}) (\d{1,3}),(\d{2})(?![\d.,])/g, "$1 $2.$3")
+      .replace(/\b(\d{1,2})-([a-záéíóú]{3})-(\d{2,4})\b/gi, (todo, d: string, mes: string, a: string) => {
+        const i = MESES_ES.indexOf(mes.toLowerCase());
+        return i === -1 ? todo : `${d}-${MESES_IN[i]}-${a}`;
+      })
+  );
 }
 
 /**
