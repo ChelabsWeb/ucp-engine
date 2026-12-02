@@ -413,7 +413,7 @@ describe("precheckPresentacion — el paquete real del caso CSU2025099", () => {
       it("con dos fechas en la anotación no se elige una: cuál manda es lo que no se sabe (R 459, R 350)", () => {
         const [r] = con(
           "01-abr-25",
-          "SHIPPED ON BOARD FEEDER 01-APR-2025 · SHIPPED ON BOARD OCEAN VESSEL 08-APR-2025",
+          "SHIPPED ON BOARD OCEAN VESSEL 08-APR-2025 · RECEIVED ON FEEDER 30-MAR-2025",
           new Date(2025, 3, 25),
         );
         expect(r?.estado).toBe("DISCREPANCIA");
