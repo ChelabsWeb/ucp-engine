@@ -326,6 +326,18 @@ const PALABRAS_DE_LA_ANOTACION = new Set([
    */
   "CARRIAGE",
   "DISCHARGE",
+  /*
+   * Y la remisión al casillero —«shipped on board **the vessel named above**», la leyenda del laudo
+   * DOCDEX 218—: con el marcador «VESSEL» delante, «NAMED» se tomaba por el nombre de otro buque y la
+   * regla **rechazaba** la leyenda preimpresa más corriente que hay.
+   */
+  "NAMED",
+  "ABOVE",
+  "MENTIONED",
+  "ABOVEMENTIONED",
+  "AFOREMENTIONED",
+  "AFORESAID",
+  "SAID",
 ]);
 
 /* Los meses, que son parte de la fecha y no nombran nada. */

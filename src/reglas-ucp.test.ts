@@ -3492,6 +3492,19 @@ describe("el buque de la anotación de a bordo (R 350 contra TA 743rev)", () => 
     expect(r).toBeUndefined();
   });
 
+  /*
+   * **Ni «the vessel named above», que es la leyenda preimpresa del laudo DOCDEX 218.** Con un buque de
+   * nombre real salía en DISCREPANCIA —«nombra como buque a NAMED»—: el marcador «VESSEL» delante de una
+   * palabra que sobraba. No se veía porque el caso del laudo llama al buque «VESSEL J», y «VESSEL» contaba
+   * como palabra de ese nombre.
+   */
+  it.each(["SHIPPED ON BOARD THE VESSEL NAMED ABOVE", "SHIPPED ON BOARD THE ABOVE MENTIONED VESSEL 20-AUG-2026"])(
+    "«%s» no nombra otro buque (DOCDEX 218)",
+    (anotacion) => {
+      expect(buscar(conAnotacion(anotacion, "STELLA AUSTRAL"), "ucp-20a-ii-buque")).toBeUndefined();
+    },
+  );
+
   it("ni la variante «for carriage to the port of discharge» (R 644)", () => {
     const r = buscar(
       conAnotacion(
