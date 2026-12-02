@@ -295,6 +295,17 @@ describe("cobertura sobre el expediente de referencia", () => {
     expect(sinTraducir).toEqual([]);
   });
 
+  /*
+   * **Y la fuente también.** `manualEnIngles` traducía el qué y el porqué y dejaba la fuente como venía, y
+   * `quedaEspanol` no ve un «y» suelto: en la mesa en inglés se leía «UCP 600 3 y 17b», «ISBP, principios
+   * generales» y «47A · laudo DOCDEX 249». Se encontró mirando la pantalla, no leyendo el código.
+   */
+  it("ni la fuente de lo que queda a la persona", () => {
+    const { r } = examenReal();
+    const fuentes = [...r.manuales.map(manualEnIngles).map((m) => m.fuente), textoEnIngles("47A · laudo DOCDEX 249")];
+    expect(fuentes.filter((f) => /\by\b|laudo|principios|pr[aá]ctica/i.test(f))).toEqual([]);
+  });
+
   it("y el detector de español no es un colador: reconoce lo que no está traducido", () => {
     // Si `quedaEspanol` devolviera siempre null, los dos tests de arriba pasarían sin hacer nada.
     expect(quedaEspanol("No está en el paquete · 2 originales")).not.toBeNull();
