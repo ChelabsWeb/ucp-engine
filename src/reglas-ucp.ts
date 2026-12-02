@@ -2793,14 +2793,43 @@ function reglasSeguro(
 
   // 28a: lo emite y firma una compañía de seguros, un asegurador o sus agentes
   const emisor = val(seg, "emisorSeguro") ?? val(seg, "exportador");
+  /*
+   * **Un corredor no es una aseguradora, aunque se llame «Insurance Brokers» (Opinión R 765 / TA 673rev).**
+   *
+   *   «An insurance document may be issued and/or signed by a broker **provided it indicates that it is
+   *   acting in the capacity of agent or proxy for an insurance company or underwriter**.»
+   *
+   * La regla miraba que el nombre **pareciera** el de una aseguradora, y «MARSH INSURANCE BROKERS LTD»
+   * lo parece: salía OK sin la indicación que la Opinión exige. Ahora un corredor sale OK solo cuando
+   * dice que firma como agente o apoderado **y** nombra a la aseguradora; si no, va a verificar. No
+   * rechaza: la capacidad suele estar en el casillero de la firma, y el campo que se lee es el del
+   * emisor — un campo que no la trae no dice que el papel no la traiga.
+   */
+  const esCorredor = emisor ? /\bbrokers?\b|\bbroking\b|\bcorredor(?:es)?\b|\bcourtiers?\b/i.test(emisor) : false;
+  const trasLaCapacidad = emisor
+    ? /\b(?:as\s+(?:the\s+)?(?:agents?|prox(?:y|ies))(?:\s+(?:for|of))?|agents?\s+(?:for|of)|(?:for\s+and\s+)?on\s+behalf\s+of|por\s+cuenta\s+(?:y\s+orden\s+)?de|como\s+agentes?\s+de)\b(.*)$/i.exec(
+        emisor,
+      )
+    : null;
+  const corredorComoAgente = esCorredor && /insur|assur|underwrit|segur|aseguradora/i.test(trasLaCapacidad?.[1] ?? "");
   out.push(
     emisor
       ? regla(
           "ucp-28a",
           "UCP 600 28a",
           "El seguro lo emite una compañía de seguros o un asegurador",
-          /insur|assur|underwrit|segur|aseguradora/i.test(emisor) ? "OK" : "ATENCION",
-          `emisor "${emisor}"`,
+          esCorredor
+            ? corredorComoAgente
+              ? "OK"
+              : "ATENCION"
+            : /insur|assur|underwrit|segur|aseguradora/i.test(emisor)
+              ? "OK"
+              : "ATENCION",
+          esCorredor
+            ? corredorComoAgente
+              ? `emisor "${emisor}": un corredor que indica que actúa como agente o apoderado de una aseguradora, que es lo que el artículo admite (Opinión R 765 de la ICC)`
+              : `emisor "${emisor}": es un corredor, y no se le leyó que actúe como agente o apoderado de una aseguradora nombrada. Un seguro emitido o firmado por un corredor vale solo con esa indicación (Opinión R 765 de la ICC): verificarla en la firma del documento`
+            : `emisor "${emisor}"`,
         )
       : sinLeer("ucp-28a", "UCP 600 28a", "El seguro lo emite una compañía de seguros", "el emisor"),
   );
@@ -2829,7 +2858,12 @@ function reglasSeguro(
   if (emisor) {
     const cuantos = (emisor.match(/\b(?:insurance|assurance|underwrit\w*|seguros?|aseguradora)\b/gi) ?? []).length;
     const porCuentaDeOtro = /\b(?:for and )?on behalf of\b|\bpor cuenta (?:y orden )?de\b/i.test(emisor);
-    if (cuantos >= 2) {
+    /*
+     * Un corredor no se cuenta como asegurador ni se le pide el «on behalf of»: su propio nombre
+     * trae la palabra «insurance», y con una sola aseguradora atrás esto contaba dos y rechazaba por
+     * coaseguro un papel que la Opinión R 765 admite. Lo que le toca al corredor lo dice `ucp-28a`.
+     */
+    if (cuantos >= 2 && !esCorredor) {
       out.push(
         regla(
           "ucp-28a-coaseguro",

@@ -4019,6 +4019,70 @@ describe("el término de entrega de la factura (TA 765rev)", () => {
  * caso llegó: el párrafo 174 de la ISBP resuelve el coaseguro **en varios documentos** y no dice nada
  * del coaseguro en uno solo.
  */
+/**
+ * El seguro firmado por un corredor (Opinión R 765 / TA 673rev)
+ *
+ *   «An insurance document may be issued and/or signed by a broker provided it indicates that it is
+ *   acting in the capacity of agent or proxy for an insurance company or underwriter.»
+ *
+ * `ucp-28a` miraba que el nombre pareciera el de una aseguradora, y «INSURANCE BROKERS» lo parece: un
+ * corredor a secas salía OK. Y `ucp-28a-coaseguro` contaba la palabra «insurance» del nombre del corredor
+ * como un asegurador más, así que el papel que la Opinión admite salía rechazado por coaseguro.
+ */
+describe("el seguro firmado por un corredor (R 765)", () => {
+  const con = (emisorSeguro: string) =>
+    reglasUCP({
+      lc: LC,
+      credito: CTX,
+      docs: [],
+      seguro: { campos: doc({ emisorSeguro: campo(emisorSeguro), montoAsegurado: campo("110000") }) },
+      hoy: HOY,
+    });
+  const r28a = (e: string) => con(e).find((x) => x.id === "ucp-28a");
+  const coaseguro = (e: string) => con(e).find((x) => x.id === "ucp-28a-coaseguro");
+
+  it("un corredor a secas no pasa por aseguradora aunque se llame «Insurance Brokers»: va a verificar", () => {
+    const r = r28a("MERIDIAN INSURANCE BROKERS LTD");
+    expect(r?.estado).toBe("ATENCION");
+    expect(r?.evidencia).toContain("R 765");
+  });
+
+  it("un corredor que firma como agente de una aseguradora nombrada cumple", () => {
+    for (const e of [
+      "MERIDIAN INSURANCE BROKERS LTD AS AGENT FOR NORTHERN ASSURANCE CO LTD",
+      "MERIDIAN BROKERS LTD AS AGENTS OF NORTHERN INSURANCE COMPANY",
+      "MERIDIAN BROKERS LTD FOR AND ON BEHALF OF LLOYD'S UNDERWRITERS",
+      "MERIDIAN INSURANCE BROKERS LTD AS PROXY FOR NORTHERN INSURANCE COMPANY",
+    ]) {
+      const r = r28a(e);
+      expect(r?.estado, e).toBe("OK");
+      expect(r?.evidencia, e).toContain("R 765");
+    }
+  });
+
+  it("«as agent» sin nombrar a ninguna aseguradora no alcanza", () => {
+    expect(r28a("MERIDIAN INSURANCE BROKERS LTD AS AGENT")?.estado).toBe("ATENCION");
+  });
+
+  it("y el corredor con una aseguradora atrás no es un coaseguro", () => {
+    expect(coaseguro("MERIDIAN INSURANCE BROKERS LTD AS AGENT FOR NORTHERN INSURANCE COMPANY")).toBeUndefined();
+  });
+
+  it("una aseguradora sigue saliendo como antes", () => {
+    const r = r28a("NORTHERN INSURANCE COMPANY LTD");
+    expect(r?.estado).toBe("OK");
+    expect(r?.evidencia).toBe('emisor "NORTHERN INSURANCE COMPANY LTD"');
+  });
+
+  it("y los dos avisos se traducen enteros", () => {
+    for (const e of ["MERIDIAN INSURANCE BROKERS LTD", "MERIDIAN BROKERS LTD AS AGENT FOR NORTHERN INSURANCE CO"]) {
+      const en = textoEnIngles(r28a(e)?.evidencia ?? "");
+      expect(en, e).not.toMatch(/[áéíóúñ¿¡]|\bcorredor\b|\baseguradora\b|\bverificar/i);
+      expect(en, e).toContain("R 765");
+    }
+  });
+});
+
 describe("el coaseguro del artículo 28 (a) (TA 759)", () => {
   const con = (emisorSeguro: string) =>
     reglasUCP({

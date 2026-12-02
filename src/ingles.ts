@@ -2649,6 +2649,20 @@ const REEMPLAZOS: [RegExp, string][] = [
     /, fuera de plazo, pero la anotación de a bordo trae otra fecha que está dentro: si esa primera anotación es del puerto de carga que el crédito admite, es la fecha del embarque y la segunda es información adicional \(Opinión R 459 de la ICC\); si es un pre-acarreo desde otro lugar, manda la del buque oceánico \(Opinión R 350\)\. Verificar en el papel$/g,
     ", out of time, but the on board notation carries another date that is within it: if that first notation is from the port of loading the credit allows, it is the date of shipment and the second one is additional information (ICC Opinion R 459); if it is pre-carriage from elsewhere, the ocean vessel's date governs (Opinion R 350). Check on the document itself",
   ],
+  /* R 765: el corredor de seguros. A mano: salen de una plantilla. */
+  [
+    /: un corredor que indica que actúa como agente o apoderado de una aseguradora, que es lo que el artículo admite \(Opinión R 765 de la ICC\)$/g,
+    ": a broker indicating that it acts as agent or proxy for an insurance company, which is what the article allows (ICC Opinion R 765)",
+  ],
+  [
+    /: es un corredor, y no se le leyó que actúe como agente o apoderado de una aseguradora nombrada\. Un seguro emitido o firmado por un corredor vale solo con esa indicación \(Opinión R 765 de la ICC\): verificarla en la firma del documento$/g,
+    ": it is a broker, and no indication was read that it acts as agent or proxy for a named insurance company. An insurance document issued or signed by a broker is acceptable only with that indication (ICC Opinion R 765): check it in the signature on the document",
+  ],
+  /* R 572: preimpreso más anotación con fecha posterior al límite. También antes que «BL a bordo». */
+  [
+    /, dentro del plazo, pero la anotación de a bordo trae una fecha posterior al límite \(([\d/]+)\): si esa anotación es la del embarque en el puerto de carga, su fecha es la de embarque aunque el documento tenga otra —la de emisión de un «shipped on board» preimpreso— y el embarque es tardío \(UCP 600 20 a ii; Opinión R 572\)\. Que el documento muestre dos fechas no es motivo de rechazo\. Verificar cuál es$/g,
+    ", within time, but the on board notation carries a date later than the latest shipment date ($1): if that notation is the one for shipment at the port of loading, its date is the date of shipment even though the document bears another one —the date of issuance of a pre-printed «shipped on board»— and shipment is late (UCP 600 20 a ii; Opinion R 572). That the document shows two dates is not a reason for refusal. Check which one it is",
+  ],
   [/^BL a bordo\b/g, "B/L on board"],
   [/^originales emitidos:/g, "originals issued:"],
   [/\bel crédito nombra a\b/g, "the credit names"],

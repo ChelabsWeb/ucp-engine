@@ -1180,6 +1180,56 @@ describe("el nombre del notify contra el del ordenante", () => {
   });
 
   /**
+   * El preimpreso «shipped on board» que además trae una anotación con otra fecha (Opinión R 572 / TA 465)
+   *
+   * *«the date of the on board notation must be used as the date of shipment for the purposes of
+   * establishing compliance under the credit terms. The fact that the document would show two "shipped
+   * on board" dates, will not be a reason for rejection»*. La regla lee una fecha del campo, y con la de
+   * emisión ahí daba el embarque por bueno con la anotación tardía a la vista.
+   */
+  describe("la anotación de a bordo con fecha posterior al límite (R 572)", () => {
+    const con = (fechaEmbarque: string, onBoard: string) =>
+      precheckPresentacion({
+        lc,
+        docs: [
+          {
+            tipo: "BL" as const,
+            campos: {
+              ...BL,
+              fechaEmbarque: { valor: fechaEmbarque, confianza: 1 },
+              onBoard: { valor: onBoard, confianza: 1 },
+            },
+          },
+        ],
+        op: OP,
+        empresaRazonSocial: "CEREALSUR S.A.",
+        hoy: HOY,
+      }).reglas.find((r) => r.id === "ultimo-embarque");
+    const PRE = "SHIPPED ON BOARD IN APPARENT GOOD ORDER AND CONDITION";
+
+    it("el campo en plazo y la única fecha de la anotación fuera: no afirma que cumple, y no rechaza", () => {
+      const r = con("26-abr-2025", `${PRE} · CLEAN ON BOARD VESSEL F123 02 MAY 2025`);
+      expect(r?.estado).toBe("ATENCION");
+      expect(r?.evidencia).toContain("R 572");
+      expect(r?.evidencia).toContain("no es motivo de rechazo");
+    });
+
+    it("las dos fechas en plazo: cumple, que dos fechas no son motivo de rechazo", () => {
+      expect(con("24-abr-2025", `${PRE} · CLEAN ON BOARD VESSEL F123 28 APR 2025`)?.estado).toBe("OK");
+    });
+
+    it("sin fecha en la anotación no cambia nada", () => {
+      expect(con("26-abr-2025", PRE)?.estado).toBe("OK");
+    });
+
+    it("y el aviso se traduce entero", () => {
+      const en = textoEnIngles(con("26-abr-2025", `${PRE} · CLEAN ON BOARD VESSEL F123 02 MAY 2025`)?.evidencia ?? "");
+      expect(en).not.toMatch(/[áéíóúñ¿¡]|\bdentro del plazo\b|\banotación\b|\bverificar\b/i);
+      expect(en).toContain("R 572");
+    });
+  });
+
+  /**
    * «Stale documents acceptable», que es la condición adicional más corriente sobre el plazo
    *
    * El artículo 14 (c) da veintiún días desde el embarque **por omisión**, y un crédito lo modifica con
