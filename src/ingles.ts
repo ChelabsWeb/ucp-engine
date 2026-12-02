@@ -292,6 +292,26 @@ const REEMPLAZOS: [RegExp, string][] = [
     /^nombrar a los individuos que firman —la Opinión R 446 dice que ése es el mínimo: «the issuance of credits which do not, at the very least, identify by name the individual\(s\) … is not in line with international standard banking practice and is discouraged by the ICC»—, porque si no, el que presenta puede presentar un certificado válido y recibir un rechazo justificado por un dato que nunca tuvo, y «banks who, nonetheless, choose to negotiate such credits would do so at their risk»$/g,
     "name the individuals who are to sign — ICC Opinion R 446 says that is the minimum: «the issuance of credits which do not, at the very least, identify by name the individual(s) … is not in line with international standard banking practice and is discouraged by the ICC» — because otherwise the presenter may present a valid certificate and receive a justified refusal over data it never had, and «banks who, nonetheless, choose to negotiate such credits would do so at their risk»",
   ],
+  /*
+   * ── los tres avisos de la revisión del crédito que no tenían entrada, y sus campos ──
+   *
+   * Los encontró el control de corpus de los avisos de emisión (2-dic-2026): la mesa mostraba la revisión
+   * del crédito sin pasarla por acá, así que nadie había visto que faltaban.
+   */
+  [
+    /^«(.+)» lleva una barra: se admite cualquiera de las opciones o su combinación$/g,
+    "«$1» carries a slash: any one of the options, or a combination of them, is acceptable",
+  ],
+  [
+    /^«(.+)» no identifica a nadie: lo puede emitir cualquiera menos el beneficiario$/g,
+    "«$1» identifies no one: the document may be issued by anyone other than the beneficiary",
+  ],
+  [
+    /^El plazo de (\d+) días no entra antes del vencimiento si se embarca sobre la fecha$/g,
+    "The $1-day presentation period does not fit before expiry if shipment is made on the latest shipment date",
+  ],
+  [/^campo (\d{2}[A-Z]?)$/g, "field $1"],
+  [/^campos 48, 44C y 31D$/g, "fields 48, 44C and 31D"],
   /* ── el conocimiento marítimo pedido hacia un lugar de destino final (Opinión R 355) ── */
   [
     /^El crédito pide un conocimiento marítimo y nombra el destino como lugar de destino final \(44B\), no como puerto de descarga \(44F\)$/g,
@@ -3070,6 +3090,43 @@ export function desvioEnIngles(d: DiferenciaContrato): DiferenciaContrato {
 
 export function manualEnIngles(m: VerificacionManual): VerificacionManual {
   return { ...m, fuente: textoEnIngles(m.fuente), que: textoEnIngles(m.que), porQue: textoEnIngles(m.porQue) };
+}
+
+/**
+ * La fuente de un aviso de la revisión del crédito, en inglés.
+ *
+ * Una fuente es una lista de referencias —«Laudo DOCDEX 209 · UCP 600 2 y 7a»—, no una oración, y por eso
+ * no va al diccionario: ahí un «Opinión» o un « y » sueltos tocarían frases que tienen su propia entrada.
+ * Acá se traducen las cinco formas que la revisión usa y nada más.
+ */
+function fuenteDeEmisionEnIngles(fuente: string): string {
+  return fuente
+    .replace(/\blaudo DOCDEX (\d+)/gi, "DOCDEX Decision $1")
+    .replace(/\bOpiniones ICC\b/g, "ICC Opinions")
+    .replace(/\bOpinión ICC\b/g, "ICC Opinion")
+    .replace(/\bOpinión\b/g, "ICC Opinion")
+    .replace(/\bconsideración preliminar\b/g, "preliminary consideration")
+    .replace(/\(hoy ([A-Z]\d+)\)/g, "(now $1)")
+    .replace(/ y (?=[A-Z0-9])/g, " and ");
+}
+
+/**
+ * Un aviso de la revisión del crédito entero en inglés. El id y la gravedad no se traducen: son claves.
+ *
+ * El título arranca en mayúscula aunque el diccionario lo deje en minúscula: varias entradas de «el
+ * crédito …» se escribieron para la mitad de una frase.
+ */
+export function observacionEnIngles<O extends { que: string; donde: string; fuente: string; sugerencia: string }>(
+  o: O,
+): O {
+  const que = textoEnIngles(o.que);
+  return {
+    ...o,
+    que: que.charAt(0).toUpperCase() + que.slice(1),
+    donde: textoEnIngles(o.donde),
+    fuente: fuenteDeEmisionEnIngles(o.fuente),
+    sugerencia: textoEnIngles(o.sugerencia),
+  };
 }
 
 /**

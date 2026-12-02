@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { revisarCredito } from "./emision";
 import { revisarEnmienda } from "./enmienda-vigencia";
 import { parseMT700, SWIFT_CSU2025099 } from "./index";
-import { textoEnIngles } from "./ingles";
+import { observacionEnIngles, textoEnIngles } from "./ingles";
 
 /**
  * La revisión de un crédito antes de emitirlo.
@@ -1142,5 +1142,68 @@ describe("el artículo 6 (b) se lee del campo 41", () => {
 
   it("y el 42C solo también alcanza: un crédito que pide giro a la vista lo dice ahí", () => {
     expect(con("          MERIDIAN BANK PLC", "SIGHT")).toEqual([]);
+  });
+});
+
+/**
+ * La revisión del crédito, en inglés y entera
+ *
+ * La mesa mostraba «Is this credit workable?» con los avisos **sin traducir**: el componente no los pasaba
+ * por el diccionario, así que un banco que la abre en inglés veía el título de la sección en inglés y el
+ * aviso en castellano. `observacionEnIngles` traduce los cuatro textos de un aviso; el control de corpus
+ * que la cuida sobre los créditos del banco de pruebas vive en la web, al lado del de los hallazgos.
+ */
+describe("un aviso de la revisión del crédito sale entero en inglés", () => {
+  const base = { id: "x", gravedad: "AVISO" as const, que: "", donde: "", fuente: "", sugerencia: "" };
+
+  it("los tres títulos que no tenían entrada", () => {
+    const que = (q: string) => observacionEnIngles({ ...base, que: q }).que;
+    expect(que("«IZMIR/TURKEY» lleva una barra: se admite cualquiera de las opciones o su combinación")).toBe(
+      "«IZMIR/TURKEY» carries a slash: any one of the options, or a combination of them, is acceptable",
+    );
+    expect(que("«INDEPENDENT» no identifica a nadie: lo puede emitir cualquiera menos el beneficiario")).toBe(
+      "«INDEPENDENT» identifies no one: the document may be issued by anyone other than the beneficiary",
+    );
+    expect(que("El plazo de 21 días no entra antes del vencimiento si se embarca sobre la fecha")).toBe(
+      "The 21-day presentation period does not fit before expiry if shipment is made on the latest shipment date",
+    );
+  });
+
+  it("el campo donde está, que es lo primero que el aviso muestra", () => {
+    const donde = (d: string) => observacionEnIngles({ ...base, donde: d }).donde;
+    expect(donde("campo 48")).toBe("field 48");
+    expect(donde("campo 43T")).toBe("field 43T");
+    expect(donde("campos 48, 44C y 31D")).toBe("fields 48, 44C and 31D");
+    expect(donde("47A+3")).toBe("47A+3");
+  });
+
+  it.each([
+    ["Laudo DOCDEX 209 · UCP 600 2 y 7a", "DOCDEX Decision 209 · UCP 600 2 and 7a"],
+    ["UCP 600 14c · laudo DOCDEX 319", "UCP 600 14c · DOCDEX Decision 319"],
+    ["UCP 600 16 · Opiniones ICC TA 884rev y TA 956rev", "UCP 600 16 · ICC Opinions TA 884rev and TA 956rev"],
+    ["Laudo DOCDEX 385 · Opinión ICC R212", "DOCDEX Decision 385 · ICC Opinion R212"],
+    ["44B / 46A · Opinión R 355", "44B / 46A · ICC Opinion R 355"],
+    ["ISBP 821, consideración preliminar vii", "ISBP 821, preliminary consideration vii"],
+    ["Laudo DOCDEX 249 · ISBP 645 ¶28 (hoy A23)", "DOCDEX Decision 249 · ISBP 645 ¶28 (now A23)"],
+    ["ISBP 821 A19 y E4", "ISBP 821 A19 and E4"],
+    [
+      "Laudo DOCDEX 281 · Korea Exchange Bank v Standard Chartered Bank [2005] SGHC 220",
+      "DOCDEX Decision 281 · Korea Exchange Bank v Standard Chartered Bank [2005] SGHC 220",
+    ],
+  ])("la fuente «%s»", (es, en) => {
+    expect(observacionEnIngles({ ...base, fuente: es }).fuente).toBe(en);
+  });
+
+  it("el título arranca en mayúscula aunque la entrada del diccionario sea de mitad de frase", () => {
+    const que =
+      "El crédito deja fluctuar su importe con el precio y sin enmienda, así que el 32B y el 39A dejan de ser el techo del giro";
+    expect(textoEnIngles(que).startsWith("the credit lets its amount fluctuate")).toBe(true);
+    expect(observacionEnIngles({ ...base, que }).que.startsWith("The credit lets its amount fluctuate")).toBe(true);
+  });
+
+  it("y no toca el id ni la gravedad, que son claves", () => {
+    const o = observacionEnIngles({ ...base, id: "emision-sin-plazo", que: "x" });
+    expect(o.id).toBe("emision-sin-plazo");
+    expect(o.gravedad).toBe("AVISO");
   });
 });
