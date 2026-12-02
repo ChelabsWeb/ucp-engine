@@ -8,7 +8,7 @@ import {
   segundoDocumentoDeLaLinea,
   type TipoDocExterno,
 } from "./consistencia";
-import { diffDias, parseFecha } from "./fechas";
+import { diffDias, fmtFecha, parseFecha } from "./fechas";
 import {
   comparaISBP,
   creditoExigeIngles,
@@ -1996,43 +1996,105 @@ export function precheckPresentacion(input: {
     const corrido = lim.corridoPorDiaCerrado
       ? " — el límite caía en un día en que el banco está cerrado y se corre al primer día hábil siguiente (art. 29 a)"
       : "";
-    reglas.push({
-      id: "plazo",
-      fuente: lim.plazoPorDefectoUCP ? "UCP 600 14c" : "48",
-      regla: porElVencimiento
-        ? yaPresentada
-          ? "Presentada antes del vencimiento, que es el plazo que fija el campo 48"
-          : "Presentar antes del vencimiento, que es el plazo que fija el campo 48"
-        : yaPresentada
-          ? `Presentada dentro de ${lim.dias} días del BL y antes del vencimiento`
-          : `Presentar dentro de ${lim.dias} días del BL y antes del vencimiento`,
-      estado: lim.plazoNoLeido
-        ? "ATENCION"
-        : stale
-          ? "OK"
-          : diasParaPresentar < 0
-            ? "DISCREPANCIA"
-            : yaPresentada
-              ? "OK"
-              : diasParaPresentar <= 3
-                ? "ATENCION"
-                : "OK",
-      evidencia: stale
-        ? `BL ${op.blReal} → el plazo del embarque venció el ${lim.limite.toLocaleDateString("es-UY")}, pero el 47A admite presentar después: "${stale}" — lo que queda como límite es el vencimiento del crédito (${lc.vencimiento}), y la presentación está dentro`
-        : lim.plazoNoLeido
-          ? `el campo 48 dice "${lc.plazoPresentacion}" y no se le pudo leer un plazo: el examen usó los 21 días del artículo 14 (c) para la cuenta, pero si esa redacción fija otro plazo manda el crédito. Verificar a mano`
-          : porElVencimiento
-            ? yaPresentada
-              ? `BL ${op.blReal} → el campo 48 fija el plazo hasta el vencimiento, ${lim.limite.toLocaleDateString("es-UY")} · presentada ${yaPresentada.toLocaleDateString("es-UY")} — un campo 48 así desplaza los 21 días del artículo 14 (c) (Deutsche Bank v CIMB, Commercial Court de Inglaterra); la ICC nunca contestó este punto`
-              : `BL ${op.blReal} → el campo 48 fija el plazo hasta el vencimiento, ${lim.limite.toLocaleDateString("es-UY")} · ${diasParaPresentar >= 0 ? `quedan ${diasParaPresentar} días` : `venció hace ${-diasParaPresentar} días`}`
-            : lim.base === "FECHA_DEL_BL"
-              ? yaPresentada
-                ? `el campo 48 cuenta desde la fecha del conocimiento, ${lim.fechaBL.toLocaleDateString("es-UY")}, y no desde el a bordo → límite ${lim.limite.toLocaleDateString("es-UY")} · presentada ${yaPresentada.toLocaleDateString("es-UY")} — así lo resolvió Fortis Bank v Indian Overseas Bank (Court of Appeal de Inglaterra)`
-                : `el campo 48 cuenta desde la fecha del conocimiento, ${lim.fechaBL.toLocaleDateString("es-UY")}, y no desde el a bordo → límite ${lim.limite.toLocaleDateString("es-UY")} · ${diasParaPresentar >= 0 ? `quedan ${diasParaPresentar} días` : `venció hace ${-diasParaPresentar} días`}`
+    /*
+     * **La fecha de embarque que se cargó, contra la que el conocimiento trae en su anotación de a bordo.**
+     *
+     * El plazo cuenta desde `op.blReal`, que es una fecha que escribe una persona en la mesa, y hasta acá
+     * nadie la cruzaba contra el papel. Era el hueco que dejaron escrito dos Opiniones:
+     *
+     * - **R 832**: un banco contó desde la fecha de **emisión** porque la de a bordo estaba en una casilla y
+     *   no en un sello, y rechazó por presentación tardía. *«The date in the box designated "Shipped on
+     *   board date" will be considered to be the date of shipment … The bank was not entitled to refuse.»*
+     * - **R 572**: *«the date of the on board notation must be used as the date of shipment for the purposes
+     *   of establishing compliance under the credit terms.»*
+     *
+     * Un examinador que tipee la fecha de emisión reproduce el rechazo de R 832, y uno que tipee una fecha
+     * anterior a la anotación da por buena una presentación tardía; el motor no decía nada en ninguno de
+     * los dos casos.
+     *
+     * **Solo habla cuando cambia el veredicto.** Que las dos fechas difieran es corriente —un conocimiento
+     * se emite días después de embarcar— y avisarlo siempre sería ruido. Lo que se mira es si, contando
+     * desde la fecha de la anotación, la presentación cae del otro lado del límite. Entonces sale a
+     * verificar, en las dos direcciones, y no dictamina: cuál de las dos fechas corresponde lo decide el
+     * papel —con dos anotaciones puede mandar la primera (R 459) o la del buque oceánico (R 350)—.
+     *
+     * Y solo con **una** fecha en la anotación: con dos, cuál manda es justamente lo que no se sabe.
+     */
+    const cruceConLaAnotacion = (() => {
+      if (!bl || lim.plazoNoLeido || lim.hastaElVencimiento || lim.base === "FECHA_DEL_BL" || stale) return null;
+      const tipeada = parseFecha(op.blReal ?? "");
+      const enLaAnotacion = [
+        ...new Set(
+          (
+            (val(bl, "onBoard") ?? "").match(
+              /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{1,2}[\s-][a-z]{3,9}\.?[\s-]\d{2,4}/gi,
+            ) ?? []
+          )
+            .map((t) => parseFecha(t)?.getTime())
+            .filter((t): t is number => t != null),
+        ),
+      ];
+      if (!tipeada || enLaAnotacion.length !== 1 || enLaAnotacion[0] === tipeada.getTime()) return null;
+      const deLaAnotacion = new Date(enLaAnotacion[0]);
+      const otro = limitePresentacion(
+        lc,
+        fmtFecha(deLaAnotacion),
+        op.fechaEmbarque,
+        val(bl, "fechaDocumento"),
+        input.feriados ?? [],
+      );
+      if (!otro || otro.esEstimada) return null;
+      const diasDesdeLaAnotacion = diffDias(yaPresentada ?? hoy, otro.limite);
+      if (diasDesdeLaAnotacion < 0 === diasParaPresentar! < 0) return null;
+      return { deLaAnotacion, limite: otro.limite, enPlazo: diasDesdeLaAnotacion >= 0 };
+    })();
+    if (cruceConLaAnotacion) {
+      const f = (d: Date) => d.toLocaleDateString("es-UY");
+      reglas.push({
+        id: "plazo",
+        fuente: lim.plazoPorDefectoUCP ? "UCP 600 14c y 20a-ii" : "48 y UCP 600 20a-ii",
+        regla: `Plazo de presentación: la fecha de embarque cargada no es la de la anotación de a bordo`,
+        estado: "ATENCION",
+        evidencia: `se cargó ${op.blReal} como fecha de embarque → límite ${f(lim.limite)}, y la anotación de a bordo del conocimiento dice ${f(cruceConLaAnotacion.deLaAnotacion)} → límite ${f(cruceConLaAnotacion.limite)}: contada desde la anotación, la presentación ${cruceConLaAnotacion.enPlazo ? "está en plazo" : "queda fuera de plazo"}, y contada desde la fecha cargada ${cruceConLaAnotacion.enPlazo ? "no" : "sí"}. La fecha de la anotación de a bordo es la de embarque aunque el documento tenga otra de emisión (UCP 600 20 a ii; Opiniones R 572 y R 832 de la ICC). Verificar cuál corresponde`,
+      });
+    } else
+      reglas.push({
+        id: "plazo",
+        fuente: lim.plazoPorDefectoUCP ? "UCP 600 14c" : "48",
+        regla: porElVencimiento
+          ? yaPresentada
+            ? "Presentada antes del vencimiento, que es el plazo que fija el campo 48"
+            : "Presentar antes del vencimiento, que es el plazo que fija el campo 48"
+          : yaPresentada
+            ? `Presentada dentro de ${lim.dias} días del BL y antes del vencimiento`
+            : `Presentar dentro de ${lim.dias} días del BL y antes del vencimiento`,
+        estado: lim.plazoNoLeido
+          ? "ATENCION"
+          : stale
+            ? "OK"
+            : diasParaPresentar < 0
+              ? "DISCREPANCIA"
               : yaPresentada
-                ? `BL ${op.blReal} → límite ${lim.limite.toLocaleDateString("es-UY")} · presentada ${yaPresentada.toLocaleDateString("es-UY")}${corrido}`
-                : `BL ${op.blReal} → límite ${lim.limite.toLocaleDateString("es-UY")} · ${diasParaPresentar >= 0 ? `quedan ${diasParaPresentar} días` : `venció hace ${-diasParaPresentar} días`}${corrido}`,
-    });
+                ? "OK"
+                : diasParaPresentar <= 3
+                  ? "ATENCION"
+                  : "OK",
+        evidencia: stale
+          ? `BL ${op.blReal} → el plazo del embarque venció el ${lim.limite.toLocaleDateString("es-UY")}, pero el 47A admite presentar después: "${stale}" — lo que queda como límite es el vencimiento del crédito (${lc.vencimiento}), y la presentación está dentro`
+          : lim.plazoNoLeido
+            ? `el campo 48 dice "${lc.plazoPresentacion}" y no se le pudo leer un plazo: el examen usó los 21 días del artículo 14 (c) para la cuenta, pero si esa redacción fija otro plazo manda el crédito. Verificar a mano`
+            : porElVencimiento
+              ? yaPresentada
+                ? `BL ${op.blReal} → el campo 48 fija el plazo hasta el vencimiento, ${lim.limite.toLocaleDateString("es-UY")} · presentada ${yaPresentada.toLocaleDateString("es-UY")} — un campo 48 así desplaza los 21 días del artículo 14 (c) (Deutsche Bank v CIMB, Commercial Court de Inglaterra); la ICC nunca contestó este punto`
+                : `BL ${op.blReal} → el campo 48 fija el plazo hasta el vencimiento, ${lim.limite.toLocaleDateString("es-UY")} · ${diasParaPresentar >= 0 ? `quedan ${diasParaPresentar} días` : `venció hace ${-diasParaPresentar} días`}`
+              : lim.base === "FECHA_DEL_BL"
+                ? yaPresentada
+                  ? `el campo 48 cuenta desde la fecha del conocimiento, ${lim.fechaBL.toLocaleDateString("es-UY")}, y no desde el a bordo → límite ${lim.limite.toLocaleDateString("es-UY")} · presentada ${yaPresentada.toLocaleDateString("es-UY")} — así lo resolvió Fortis Bank v Indian Overseas Bank (Court of Appeal de Inglaterra)`
+                  : `el campo 48 cuenta desde la fecha del conocimiento, ${lim.fechaBL.toLocaleDateString("es-UY")}, y no desde el a bordo → límite ${lim.limite.toLocaleDateString("es-UY")} · ${diasParaPresentar >= 0 ? `quedan ${diasParaPresentar} días` : `venció hace ${-diasParaPresentar} días`}`
+                : yaPresentada
+                  ? `BL ${op.blReal} → límite ${lim.limite.toLocaleDateString("es-UY")} · presentada ${yaPresentada.toLocaleDateString("es-UY")}${corrido}`
+                  : `BL ${op.blReal} → límite ${lim.limite.toLocaleDateString("es-UY")} · ${diasParaPresentar >= 0 ? `quedan ${diasParaPresentar} días` : `venció hace ${-diasParaPresentar} días`}${corrido}`,
+      });
   } else {
     reglas.push({
       id: "plazo",
