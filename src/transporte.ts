@@ -344,10 +344,20 @@ export function buqueDeLaAnotacion(
    * Nombrarlo entero o nombrar todas sus palabras distintivas vale igual: una anotación puede
    * escribir «M/V EVER DELUXE» donde el casillero dice «EVER DELUXE 0689-106E».
    */
-  const distintivasDelBuque = palabras(nombre).filter((w) => w.length > 3 && !/\d/.test(w));
+  /*
+   * **Y «VESSEL» no distingue a ningún buque.** Las Opiniones anonimizan —«Vessel M», «Vessel P»— y con
+   * «VESSEL» contando como palabra distintiva, «Laden on board the Vessel M» nombraba también al «VESSEL
+   * P»: la regla afirmaba que la anotación de R 458 daba cuenta del oceánico cuando nombra al de
+   * pre-acarreo. Un nombre que solo trae genéricos se busca entero y como palabra, no por pedazos.
+   */
+  const distintivasDelBuque = palabras(nombre).filter(
+    (w) => w.length > 3 && !/\d/.test(w) && !/^(?:VESSEL|BUQUE)$/.test(w),
+  );
+  const entero =
+    nombre.length > 1 &&
+    new RegExp(`(?:^|[^A-Z0-9])${nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Z0-9])`).test(texto);
   const nombraAlBuque =
-    (nombre.length > 1 && texto.includes(nombre)) ||
-    (distintivasDelBuque.length > 0 && distintivasDelBuque.every((w) => texto.includes(w)));
+    entero || (distintivasDelBuque.length > 0 && distintivasDelBuque.every((w) => texto.includes(w)));
 
   const delPuerto = new Set(palabras(puertoDeCarga ?? ""));
   const sobra = palabras(texto).filter(

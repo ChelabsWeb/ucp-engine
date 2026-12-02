@@ -2555,10 +2555,14 @@ function reglasTransporte(
        * Bangkok, casillero de carga Singapore— la anotación «Laden on board the Vessel M … Port of loading
        * Bangkok» nombra al de pre-acarreo y el conocimiento es aceptable.
        */
-      const nombraBuque = buque
-        ? buqueDeLaAnotacion(onBoard, buque, puertoDelPapel).nombraAlBuque ||
-          (preAcarreoEsBuque && buqueDeLaAnotacion(onBoard, preAcarreo ?? "", puertoDelPapel).nombraAlBuque)
-        : null;
+      const buqueNombrado = !buque
+        ? null
+        : buqueDeLaAnotacion(onBoard, buque, puertoDelPapel).nombraAlBuque
+          ? buque
+          : preAcarreoEsBuque && buqueDeLaAnotacion(onBoard, preAcarreo ?? "", puertoDelPapel).nombraAlBuque
+            ? preAcarreo
+            : false;
+      const nombraBuque = buqueNombrado === null ? null : buqueNombrado !== false;
       const falta =
         nombraBuque === false && !nombraPuerto
           ? `ni el buque "${buque}" ni el puerto de carga`
@@ -2590,7 +2594,7 @@ function reglasTransporte(
                 "UCP 600 20a-ii",
                 TITULO,
                 "OK",
-                `el documento recibe la carga en "${lugarRecepcion}" y la embarca en "${puertoDelPapel}", y la anotación dice "${onBoard}", que nombra el buque "${buque}" y el puerto de carga (Opiniones R 644 y R 755 de la ICC)`,
+                `el documento recibe la carga en "${lugarRecepcion}" y la embarca en "${puertoDelPapel}", y la anotación dice "${onBoard}", que nombra el buque "${buqueNombrado}" y el puerto de carga (Opiniones R 644 y R 755 de la ICC)`,
               ),
       );
     }
@@ -2634,11 +2638,11 @@ function reglasTransporte(
         ),
       );
     } else if (!delOceanico && !preAcarreoEsBuque && dichoPorLaRecepcion) {
-    /*
-     * El aviso del pre-acarreo por camión pedía verificar lo que el lugar de recepción decide: si la regla
-     * de arriba ya dictaminó la discrepancia, repetirlo acá en ATENCION sería decir lo mismo dos veces y
-     * más flojo.
-     */
+      /*
+       * El aviso del pre-acarreo por camión pedía verificar lo que el lugar de recepción decide: si la regla
+       * de arriba ya dictaminó la discrepancia, repetirlo acá en ATENCION sería decir lo mismo dos veces y
+       * más flojo.
+       */
       dichoPorElPreAcarreo = true;
     } else if (!delOceanico) {
       dichoPorElPreAcarreo = true;
