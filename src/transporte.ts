@@ -300,6 +300,26 @@ const PALABRAS_DE_LA_ANOTACION = new Set([
   "MERCADERIA",
   "CONTAINER",
   "CONTAINERS",
+  /*
+   * Y la leyenda preimpresa de un conocimiento «shipped», que es la del caso de la Opinión **R 832**:
+   * *«SHIPPED, as far as ascertained by reasonable means of checking, in apparent good order and condition
+   * unless otherwise stated herein»*. El prompt pide transcribir la leyenda preimpresa cuando no hay una
+   * anotación aparte, y con ella en el campo la regla del buque pedía verificar si «ASCERTAINED»,
+   * «REASONABLE», «MEANS»… eran un buque de pre-acarreo. Es la redacción más corriente que existe.
+   */
+  "ASCERTAINED",
+  "REASONABLE",
+  "MEANS",
+  "CHECKING",
+  "APPARENT",
+  "GOOD",
+  "ORDER",
+  "CONDITION",
+  "UNLESS",
+  "OTHERWISE",
+  "STATED",
+  "HEREIN",
+  "HEREON",
 ]);
 
 /* Los meses, que son parte de la fecha y no nombran nada. */

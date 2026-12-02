@@ -2412,7 +2412,75 @@ function reglasTransporte(
    *   Emitir algo acá sería ruido en casi todos los conocimientos, y un aviso sobre casos buenos
    *   enseña a ignorar los avisos.
    */
-  if (onBoard && buque && !intended) {
+  /*
+   * **Y cuando el papel declara un pre-acarreo, ya no hay que adivinarlo de la anotación.**
+   *
+   * Todo lo de arriba deduce el pre-acarreo de lo que **sobra** en la anotación, porque el esquema no tenía
+   * la casilla «Pre-carriage by». Con la casilla leída, las tres Opiniones que la nombran se vuelven
+   * mecánicas:
+   *
+   * - **R 453 y R 570** (la segunda es la que la primera transcribe): pre-acarreo por el buque X, oceánico
+   *   Y, un solo puerto de carga, y una anotación que no nombra ninguno. *«In stating two vessels, the bill
+   *   of lading does not meet the requirements of the above sub-Article in showing a "named vessel". **The
+   *   on board notation should include the name of the vessel to which the on board notation refers.**»*
+   *   El emisor había rechazado con «On board notation on B/L does not mention the name of the vessel», y
+   *   la discrepancia vale. El motor no emitía nada.
+   * - **R 350 y TA 858rev**: la anotación nombra el buque de **pre-acarreo** — discrepancia. Antes hacía
+   *   falta que el papel lo marcara con «MV»; con la casilla, se sabe cuál es.
+   * - **TA 743rev**: la anotación que da cuenta del oceánico cumple, aunque nombre también al otro. Ese
+   *   camino no cambia: es el OK de más abajo.
+   *
+   * **Y el pre-acarreo que no es un buque —«TRUCK», «RAIL»— va a verificar y no rechaza.** Las Opiniones
+   * R 644 y R 755 dicen qué hay que poder determinar: que la constancia de a bordo *«relates to loading on
+   * board the named vessel at the port of loading stated in the credit and not to any pre-carriage»*, y
+   * que si no es evidente hace falta una anotación con el buque y el puerto. Lo que decide eso es también
+   * el **lugar de recepción**, que sigue sin casilla en el esquema, así que el motor lo dice y no dictamina.
+   */
+  const preAcarreo = val(bl, "preAcarreo");
+  const hayPreAcarreo =
+    !!preAcarreo && !/^\s*(?:n\s*\/\s*a|nil|none|no|not\s+applicable|[-\u2013\u2014.*x]+)\s*$/i.test(preAcarreo);
+  const preAcarreoEsBuque =
+    hayPreAcarreo &&
+    !/\b(?:truck|lorry|road|rail(?:way)?|train|wagon|barge|feeder\s+service|cami[oó]n|ferrocarril|tren)\b/i.test(
+      preAcarreo,
+    );
+  let dichoPorElPreAcarreo = false;
+  if (onBoard && buque && !intended && preAcarreo && hayPreAcarreo && comparaISBP(preAcarreo, buque) === "DISTINTO") {
+    const puerto = val(bl, "puertoEmbarque");
+    const delOceanico = buqueDeLaAnotacion(onBoard, buque, puerto).nombraAlBuque;
+    const delPreAcarreo = preAcarreoEsBuque && buqueDeLaAnotacion(onBoard, preAcarreo, puerto).nombraAlBuque;
+    const TITULO = "La anotación de a bordo nombra el buque que salió del puerto de carga";
+    if (!delOceanico) {
+      dichoPorElPreAcarreo = true;
+      out.push(
+        delPreAcarreo
+          ? regla(
+              "ucp-20a-ii-buque",
+              "UCP 600 20a-ii",
+              TITULO,
+              "DISCREPANCIA",
+              `la anotación dice "${onBoard}" y nombra al buque de pre-acarreo, "${preAcarreo}", en vez del oceánico "${buque}": el artículo pide la anotación sobre el buque que sale del puerto de carga (Opiniones R 350 y TA 858rev de la ICC)`,
+            )
+          : preAcarreoEsBuque
+            ? regla(
+                "ucp-20a-ii-buque",
+                "UCP 600 20a-ii",
+                TITULO,
+                "DISCREPANCIA",
+                `el documento declara dos buques —pre-acarreo por "${preAcarreo}" y oceánico "${buque}"— y la anotación dice "${onBoard}", sin nombrar ninguno: con dos buques la anotación de a bordo tiene que decir a cuál se refiere (Opiniones R 453 y R 570 de la ICC)`,
+              )
+            : regla(
+                "ucp-20a-ii-buque",
+                "UCP 600 20a-ii",
+                TITULO,
+                "ATENCION",
+                `el documento declara pre-acarreo por "${preAcarreo}" y la anotación dice "${onBoard}", sin nombrar al buque "${buque}": tiene que poder determinarse que la constancia de a bordo es sobre ese buque en el puerto de carga del crédito y no sobre el pre-acarreo; si no es evidente, hace falta una anotación con el buque y el puerto (Opiniones R 644 y R 755 de la ICC)`,
+              ),
+      );
+    }
+  }
+
+  if (onBoard && buque && !intended && !dichoPorElPreAcarreo) {
     const { nombraAlBuque, sobra, sobraUnBuque } = buqueDeLaAnotacion(onBoard, buque, val(bl, "puertoEmbarque"));
     if (nombraAlBuque || sobra.length > 0) {
       /*

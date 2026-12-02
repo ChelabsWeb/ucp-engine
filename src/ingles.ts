@@ -1952,6 +1952,19 @@ const REEMPLAZOS: [RegExp, string][] = [
     /\): el artículo pide la anotación sobre el buque que sale del puerto de carga, y la Opinión TA 858rev lo da por discrepancia —y confirma que R 350 y R 352 siguen aplicando bajo las UCP 600$/g,
     "): the article calls for the notation to be on the vessel leaving the port of loading, and ICC Opinion TA 858rev holds this to be a discrepancy — confirming that R 350 and R 352 still apply under UCP 600",
   ],
+  /* La casilla «Pre-carriage by»: R 350 / TA 858rev, R 453 / R 570 y R 644 / R 755 */
+  [
+    /^la anotación dice (.+) y nombra al buque de pre-acarreo, (.+), en vez del oceánico (.+): el artículo pide la anotación sobre el buque que sale del puerto de carga \(Opiniones R 350 y TA 858rev de la ICC\)$/g,
+    "the notation reads $1 and names the pre-carriage vessel, $2, instead of the ocean vessel $3: the article calls for the notation to be on the vessel leaving the port of loading (ICC Opinions R 350 and TA 858rev)",
+  ],
+  [
+    /^el documento declara dos buques —pre-acarreo por (.+) y oceánico (.+)— y la anotación dice (.+), sin nombrar ninguno: con dos buques la anotación de a bordo tiene que decir a cuál se refiere \(Opiniones R 453 y R 570 de la ICC\)$/g,
+    "the document states two vessels — pre-carriage by $1 and ocean vessel $2 — and the notation reads $3, naming neither: with two vessels the on board notation must say which one it refers to (ICC Opinions R 453 and R 570)",
+  ],
+  [
+    /^el documento declara pre-acarreo por (.+) y la anotación dice (.+), sin nombrar al buque (.+): tiene que poder determinarse que la constancia de a bordo es sobre ese buque en el puerto de carga del crédito y no sobre el pre-acarreo; si no es evidente, hace falta una anotación con el buque y el puerto \(Opiniones R 644 y R 755 de la ICC\)$/g,
+    "the document states pre-carriage by $1 and the notation reads $2, without naming the vessel $3: it must be possible to determine that the shipped on board statement relates to that vessel at the port of loading stated in the credit and not to the pre-carriage; if that is not evident, a notation showing the vessel and the port is required (ICC Opinions R 644 and R 755)",
+  ],
   /* TA 756: el calificativo que cambia la categoría de la mercadería */
   [/^la factura llama a la mercadería /g, "the invoice calls the goods "],
   [
