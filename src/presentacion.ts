@@ -585,13 +585,10 @@ export function ejemplaresDe(texto: string): Ejemplares {
    *
    * No lleva el «IN» delante que sí lleva «IN DUPLICATE»: el freno de R 690 es para «DUPLICATE OF RAIL
    * WAYBILL», donde la palabra es el nombre del documento, y acá va pegada a «ORIGINAL AND», que es un
-   * conteo se lea como se lea.
+   * conteo se lea como se lea. Y es «ORIGINAL» en singular: «3 ORIGINALS AND DUPLICATE» nombra sus
+   * originales y sigue por la rama de siempre.
    */
-  if (
-    nJuego == null &&
-    (nExplicitos == null || nExplicitos === 1) &&
-    /\bORIGINAL\s+(?:AND|PLUS|&)\s+(?:A\s+|ONE\s+|1\s+)?DUPLICATE\b/.test(t)
-  ) {
+  if (/\bORIGINAL\s+(?:AND|PLUS|&)\s+(?:A\s+|ONE\s+|1\s+)?DUPLICATE\b/.test(t)) {
     return { originales: 1, copias: 1, texto: "2 ejemplares: alcanza 1 original + 1 copia (art. 17 e)" };
   }
 
