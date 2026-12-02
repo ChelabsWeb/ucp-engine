@@ -769,6 +769,32 @@ const REEMPLAZOS: [RegExp, string][] = [
   [/^52A: el crédito lo emite este banco$/g, "52A: this bank issued the credit"],
   [/^41A: el crédito está disponible con este banco$/g, "41A: the credit is available with this bank"],
   [/^57A: el crédito se avisa a través de este banco$/g, "57A: the credit is advised through this bank"],
+  /*
+   * El designado que el crédito nombra por el 41D. Van en pedazos alrededor del nombre porque lo que va
+   * entre comillas no pasa por el diccionario: es texto del crédito.
+   */
+  [
+    /^41D: el crédito está disponible con este banco, que nombra como /g,
+    "41D: the credit is available with this bank, which it names as ",
+  ],
+  [/^41A: el crédito está disponible con este banco(?= — )/g, "41A: the credit is available with this bank"],
+  [
+    / — una autorización para honrar o negociar no le impone obligación de hacerlo; si honra, el emisor tiene que reembolsarle \(7 c\)/g,
+    " — an authorisation to honour or negotiate imposes no obligation on it to do so; if it honours, the issuing bank must reimburse it (7 (c))",
+  ],
+  [
+    /\. Además, la presentación tiene discrepancias o documentos faltantes, así que no hay obligación de honrar: lo que sigue es el aviso del artículo 16$/g,
+    ". In addition, the presentation has discrepancies or missing documents, so there is no obligation to honour: what follows is the notice under article 16",
+  ],
+  [
+    /^El crédito nombra al banco designado sin su BIC: verificar si es este banco$/g,
+    "The credit names the nominated bank without its BIC: check whether it is this bank",
+  ],
+  [/^el crédito está disponible con (?=\u0000)/g, "the credit is available with "],
+  [
+    / y el mensaje no dice qué BIC tiene; si es este banco, está designado y entonces lo rige el artículo 12 \(a\)$/g,
+    " and the message does not say what its BIC is; if it is this bank, it is nominated and article 12 (a) then governs",
+  ],
   [
     /^el crédito no nombra a este banco en ninguno de sus campos de banco$/g,
     "the credit does not name this bank in any of its bank fields",

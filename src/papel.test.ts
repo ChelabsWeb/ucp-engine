@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SWIFT_CSU2025099 } from "./fixtures";
+import { quedaEspanol, textoEnIngles } from "./ingles";
 import { papelDelBanco, reglasDelPapel } from "./papel";
 import { parseMT700 } from "./swift-lc";
 
@@ -200,5 +201,183 @@ describe("el artículo 35: los documentos que se pierden en el camino", () => {
 
   it("ni al avisador que no está designado: no remite documentos contra el crédito", () => {
     expect(conPapel("BLITUYMM", true).find((x) => x.id === "papel-35")).toBeUndefined();
+  });
+});
+
+describe("el designado que el crédito nombra por el 41D", () => {
+  /*
+   * El 41A trae el BIC; el 41D trae un nombre. Hasta acá un banco designado por nombre quedaba como
+   * avisador o como «no nombrado», y el examen no le decía ni que si honra le reembolsan (12 a) ni que su
+   * examen lo cubre si el juego se pierde (35). Salió del caso TA 945rev, que tuvo que reconstruirse con 41A
+   * para que la regla del artículo 35 corriera.
+   *
+   * Se resuelve solo con lo que el mismo mensaje dice. El nombre del banco que examina no se usa: declara
+   * su BIC y no su nombre, y un parecido de nombres no alcanza para decirle que el artículo 35 lo cubre.
+   */
+  const mensaje = (o: { header?: string; campo57A?: string; campo41: string }) =>
+    parseMT700(
+      [
+        "Swift Output : FIN 700 Issue of a Documentary Credit",
+        o.header ?? "",
+        "27: Sequence of Total",
+        "    1/1",
+        "40A: Form of Documentary Credit",
+        "    IRREVOCABLE",
+        "20: Documentary Credit Number",
+        "    LC41D01",
+        "31C: Date of Issue",
+        "    260301",
+        "31D: Date and Place of Expiry",
+        "    260930MONTEVIDEO",
+        "52A: Issuing Bank - FI BIC",
+        "    TESTSGSG",
+        "    TEST BANK",
+        "    SINGAPORE SG",
+        "50: Applicant",
+        "    IMPORTADORA DEL ESTE S.A.",
+        "59: Beneficiary - Name & Address",
+        "    EXPORTADORA DEL OESTE S.A.",
+        "32B: Currency Code, Amount",
+        "    USD160000,00",
+        o.campo41,
+        o.campo57A ?? "",
+        "45A: Description of Goods and/or Services",
+        "    800 MTS OF FISH MEAL",
+        "46A: Documents Required",
+        "    1. SIGNED COMMERCIAL INVOICE IN 3 ORIGINALS.",
+        "49: Confirmation Instructions",
+        "    WITHOUT",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    )!;
+
+  const HEADER = [
+    "      Sender   : TESTSGSG",
+    "               TEST BANK",
+    "               SINGAPORE SG",
+    "      Receiver : BLITUYMMXXX",
+    "               BANCO LITORAL (URUGUAY) S.A.",
+    "               MONTEVIDEO UY",
+  ].join("\n");
+  const EL_41D = (...lineas: string[]) =>
+    ["41D: Available With...By... - Name&Addr", ...lineas.map((l) => `    ${l}`)].join("\n");
+  const EL_57A = ["57A: Advise Through Bank - FI BIC", "    BROUUYMM", "    BANCO ORIENTAL", "    MONTEVIDEO UY"].join(
+    "\n",
+  );
+
+  const papelDe = (m: ReturnType<typeof mensaje>, bicPropio: string) =>
+    papelDelBanco({
+      bicPropio,
+      bicEmisor: m.extra.bicEmisor,
+      bicAvisador: m.extra.bicAvisador,
+      bicDisponibleCon: m.extra.bicDisponibleCon,
+      bicReceptor: m.extra.bicReceptor,
+      disponibleCon: m.extra.disponibleCon,
+      confirmacion: m.extra.confirmacion,
+    })!;
+
+  it("el nombre del 41D es el del destinatario del mensaje: ese es el designado", () => {
+    const m = mensaje({ header: HEADER, campo41: EL_41D("BANCO LITORAL URUGUAY SA", "MONTEVIDEO", "BY NEGOTIATION") });
+    expect(m.extra.bicDisponibleCon).toBe("BLITUYMM");
+    const p = papelDe(m, "BLITUYMM");
+    expect(p.papel).toBe("DESIGNADO");
+    expect(p.porQue).toBe(
+      '41D: el crédito está disponible con este banco, que nombra como "BANCO LITORAL URUGUAY SA MONTEVIDEO"',
+    );
+    expect(reglasDelPapel(p, { conforme: true }).map((r) => r.id)).toContain("papel-35");
+  });
+
+  it("el nombre del 41D es el del 57A: el designado es ese y no el destinatario", () => {
+    const m = mensaje({ header: HEADER, campo57A: EL_57A, campo41: EL_41D("BANCO ORIENTAL", "BY PAYMENT") });
+    expect(m.extra.bicDisponibleCon).toBe("BROUUYMM");
+    expect(papelDe(m, "BROUUYMM").papel).toBe("DESIGNADO");
+    expect(papelDe(m, "BLITUYMM").papel).toBe("AVISADOR");
+  });
+
+  it("«ADVISING BANK» es el destinatario del mensaje", () => {
+    const m = mensaje({ header: HEADER, campo41: EL_41D("ADVISING BANK", "BY NEGOTIATION") });
+    expect(m.extra.bicDisponibleCon).toBe("BLITUYMM");
+    expect(papelDe(m, "BLITUYMM").papel).toBe("DESIGNADO");
+  });
+
+  it("«ADVISING BANK» con dos avisadores distintos no se resuelve, y se dice", () => {
+    const m = mensaje({ header: HEADER, campo57A: EL_57A, campo41: EL_41D("ADVISING BANK", "BY NEGOTIATION") });
+    expect(m.extra.bicDisponibleCon).toBeNull();
+    const p = papelDe(m, "BLITUYMM");
+    expect(p.papel).toBe("AVISADOR");
+    const r = reglasDelPapel(p, { conforme: true });
+    expect(r.find((x) => x.id === "papel-designacion-por-nombre")?.evidencia).toMatch(/"ADVISING BANK"/);
+    expect(r.map((x) => x.id)).not.toContain("papel-35");
+  });
+
+  it("un nombre que el mensaje no nombra en otro campo no se adivina: queda a verificar", () => {
+    const m = mensaje({ header: HEADER, campo41: EL_41D("BANCO DEL PLATA S.A.", "BY NEGOTIATION") });
+    expect(m.extra.bicDisponibleCon).toBeNull();
+    const p = papelDe(m, "BLITUYMM");
+    expect(p.papel).toBe("AVISADOR");
+    const regla = reglasDelPapel(p, { conforme: true }).find((x) => x.id === "papel-designacion-por-nombre");
+    expect(regla?.estado).toBe("ATENCION");
+    expect(regla?.evidencia).toMatch(/"BANCO DEL PLATA S\.A\."/);
+  });
+
+  it("un nombre parecido no casa: una palabra distinta es otro banco", () => {
+    const m = mensaje({ header: HEADER, campo41: EL_41D("BANCO LITORAL", "BY NEGOTIATION") });
+    expect(m.extra.bicDisponibleCon).toBeNull();
+  });
+
+  it("una palabra de ocho letras en el 41D no se toma por un BIC", () => {
+    const m = mensaje({ header: HEADER, campo41: EL_41D("CITIBANK", "BY NEGOTIATION") });
+    expect(m.extra.bicDisponibleCon).toBeNull();
+  });
+
+  it("«ISSUING BANK» no es una designación de otro banco: ni se resuelve ni se pregunta", () => {
+    const m = mensaje({ header: HEADER, campo41: EL_41D("ISSUING BANK", "BY PAYMENT") });
+    expect(m.extra.bicDisponibleCon).toBeNull();
+    const p = papelDe(m, "BLITUYMM");
+    expect(p.designacionPorNombre).toBeNull();
+    expect(reglasDelPapel(p, { conforme: true }).map((x) => x.id)).not.toContain("papel-designacion-por-nombre");
+  });
+
+  it("la designación abierta sigue siendo la abierta, y no sale dos veces", () => {
+    const m = mensaje({ header: HEADER, campo41: EL_41D("ANY BANK IN URUGUAY", "BY NEGOTIATION") });
+    const p = papelDe(m, "BLITUYMM");
+    expect(p.designacionAbierta).toBe("ANY BANK IN URUGUAY BY NEGOTIATION");
+    expect(p.designacionPorNombre).toBeNull();
+  });
+
+  it("el 41A sigue citando el 41A", () => {
+    const m = mensaje({
+      campo41: [
+        "41A: Available With...By... - BIC",
+        "    BLITUYMM",
+        "    BANCO LITORAL (URUGUAY) S.A.",
+        "    BY NEGOTIATION",
+      ].join("\n"),
+    });
+    expect(papelDe(m, "BLITUYMM").porQue).toBe("41A: el crédito está disponible con este banco");
+  });
+
+  it("todo lo nuevo sale en inglés, con el juego conforme y con el discrepante", () => {
+    const nombrado = papelDe(
+      mensaje({ header: HEADER, campo41: EL_41D("BANCO LITORAL URUGUAY SA", "BY NEGOTIATION") }),
+      "BLITUYMM",
+    );
+    const dudoso = papelDe(
+      mensaje({ header: HEADER, campo41: EL_41D("BANCO DEL PLATA S.A.", "BY NEGOTIATION") }),
+      "BLITUYMM",
+    );
+    for (const p of [nombrado, dudoso]) {
+      for (const conforme of [true, false]) {
+        for (const r of reglasDelPapel(p, { conforme })) {
+          for (const texto of [r.regla, r.evidencia ?? ""]) {
+            expect(quedaEspanol(textoEnIngles(texto)), texto).toBeNull();
+          }
+        }
+      }
+    }
+    expect(textoEnIngles(reglasDelPapel(nombrado, { conforme: false })[0].evidencia ?? "")).toBe(
+      '41D: the credit is available with this bank, which it names as "BANCO LITORAL URUGUAY SA" — an authorisation to honour or negotiate imposes no obligation on it to do so; if it honours, the issuing bank must reimburse it (7 (c)). In addition, the presentation has discrepancies or missing documents, so there is no obligation to honour: what follows is the notice under article 16',
+    );
   });
 });
