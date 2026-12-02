@@ -2366,6 +2366,10 @@ const REEMPLAZOS: [RegExp, string][] = [
     ": one of the figures entered is not a number, check by hand",
   ],
   [
+    /: el crédito pide el juego completo del documento de seguro, que no tiene que declarar cuántos originales se emitieron — si no lo dice, los presentados son el juego completo \(Opinión R 841 de la ICC\); verificar a mano que el papel no declare más$/g,
+    ": the credit requires the full set of the insurance document, which need not state how many originals were issued — if it does not, those presented are the full set (ICC Opinion R 841); check by hand that the document does not state more",
+  ],
+  [
     /: el crédito pide el juego completo y no se leyó cuántos originales se emitieron, verificar a mano$/g,
     ": the credit requires the full set and the number of originals issued was not read, check by hand",
   ],
@@ -2806,8 +2810,8 @@ const REEMPLAZOS: [RegExp, string][] = [
     "Count the originals the insurance document states it was issued in, and that all of them were presented",
   ],
   [
-    /^si el papel dice que se emitió en más de un original hay que presentarlos todos, aunque el crédito haya pedido menos$/g,
-    "if the document states it was issued in more than one original, all of them must be presented, even where the credit asked for fewer",
+    /^si el papel dice que se emitió en más de un original hay que presentarlos todos, aunque el crédito haya pedido menos; si no dice en cuántos se emitió no hay nada que exigirle, y los originales presentados se toman por todos los emitidos \(Opiniones R 359 y R 841 de la ICC\)$/g,
+    "if the document states it was issued in more than one original, all of them must be presented, even where the credit asked for fewer; if it does not state how many were issued there is nothing to require of it, and the originals presented are taken to be all those issued (ICC Opinions R 359 and R 841)",
   ],
   [
     /^Que toda corrección del original esté autenticada por quien emitió el documento y muestre por quién; en una copia no negociable no hace falta ni firma ni autenticación$/g,

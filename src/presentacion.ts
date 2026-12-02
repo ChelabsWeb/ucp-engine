@@ -569,6 +569,32 @@ export function ejemplaresDe(texto: string): Ejemplares {
    *   **un** documento —el artículo 24 (b) dice que un ferroviario marcado «duplicate» es un original— y
    *   la función decía «2 originales». El conteo necesita el «IN» delante.
    */
+  /*
+   * **«IN ORIGINAL AND DUPLICATE» son dos ejemplares, y el segundo puede ser una copia (Opinión R 841).**
+   *
+   * La línea nombra un original, así que caía en la rama de «nombra originales» sin número y salía «sin
+   * cantidad indicada»: la regla de ejemplares pedía **uno**, y presentar un solo original pasaba. La
+   * Opinión R 841 / TA 784rev decide la redacción exacta, sobre una póliza de seguro:
+   *
+   * > [The credit requires "Insurance policy in original and duplicate"] **The presentation may consist of
+   * > two original insurance policies or one original and one copy (duplicate).**
+   *
+   * O sea lo mismo que «in duplicate» por el 17 (e): dos ejemplares, al menos uno original. Y la propia
+   * Opinión dice cómo se pide lo otro: *«If an issuing bank or applicant requires two originals … a credit
+   * should require the presentation of the document in "two originals"»*.
+   *
+   * No lleva el «IN» delante que sí lleva «IN DUPLICATE»: el freno de R 690 es para «DUPLICATE OF RAIL
+   * WAYBILL», donde la palabra es el nombre del documento, y acá va pegada a «ORIGINAL AND», que es un
+   * conteo se lea como se lea.
+   */
+  if (
+    nJuego == null &&
+    (nExplicitos == null || nExplicitos === 1) &&
+    /\bORIGINAL\s+(?:AND|PLUS|&)\s+(?:A\s+|ONE\s+|1\s+)?DUPLICATE\b/.test(t)
+  ) {
+    return { originales: 1, copias: 1, texto: "2 ejemplares: alcanza 1 original + 1 copia (art. 17 e)" };
+  }
+
   const mMultiples = /\bIN\s+(DUPLICATE|TRIPLICATE|QUADRUPLICATE)\b/.exec(t);
   const mFold = /\bIN\s*(\d{1,2})\s*FOLDS?\b/.exec(t);
   /* un número al principio de la exigencia: «3 COMMERCIAL INVOICES», la redacción de R 338 */
@@ -951,13 +977,23 @@ export function precheckPresentacion(input: {
           estado,
           evidencia: ilegible
             ? `${cuenta}: una de las cifras cargadas no es un número, verificar a mano`
-            : juegoSinDato
-              ? `${cuenta}: el crédito pide el juego completo y no se leyó cuántos originales se emitieron, verificar a mano`
-              : estado === "DISCREPANCIA"
-                ? `${cuenta}: la cantidad exigida de originales y copias tiene que presentarse, y completarla después no lo subsana (ISBP 645 párrafo 71, laudo DOCDEX 250)`
-                : estado === "OK"
-                  ? cuenta
-                  : `${cuenta}: falta cargar una de las dos cifras y con la otra sola no alcanza, verificar a mano`,
+            : juegoSinDato && /\bINSURANCE\b|\bSEGURO\b/i.test(texto)
+              ? /*
+                 * El juego completo de un documento de **seguro** no se cuenta como el de un conocimiento.
+                 * Opinión R 841, escenario E: *«There is no requirement for an insurance policy to indicate
+                 * the number of originals that have been issued. However, if an insurance policy indicates
+                 * the number … that number must be presented. Absent any such indication, the number of
+                 * originals presented will be considered as the full set.»* El motor no tiene campo para
+                 * lo que el papel declara, así que sigue a verificar — pero diciendo qué se verifica.
+                 */
+                `${cuenta}: el crédito pide el juego completo del documento de seguro, que no tiene que declarar cuántos originales se emitieron — si no lo dice, los presentados son el juego completo (Opinión R 841 de la ICC); verificar a mano que el papel no declare más`
+              : juegoSinDato
+                ? `${cuenta}: el crédito pide el juego completo y no se leyó cuántos originales se emitieron, verificar a mano`
+                : estado === "DISCREPANCIA"
+                  ? `${cuenta}: la cantidad exigida de originales y copias tiene que presentarse, y completarla después no lo subsana (ISBP 645 párrafo 71, laudo DOCDEX 250)`
+                  : estado === "OK"
+                    ? cuenta
+                    : `${cuenta}: falta cargar una de las dos cifras y con la otra sola no alcanza, verificar a mano`,
         });
       }
     }

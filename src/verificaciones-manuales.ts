@@ -156,8 +156,21 @@ export function verificacionesManuales(input: {
       id: "juego-seguro",
       fuente: "UCP 600 28b",
       que: "Contar los originales que el documento de seguro declara, y que estén presentados todos",
+      /*
+       * **La otra mitad, que trajo la Opinión R 841 / TA 784rev.** R 359 dice qué pasa cuando el papel
+       * declara más de un original; ésta dice qué pasa cuando **no declara nada**, que es lo corriente:
+       *
+       * > There is **no requirement** in UCP 600 article 28 for an insurance document to indicate the
+       * > number of originals of that document that has been issued. … If an insurance policy does not
+       * > indicate that it is issued in more than one original, then **only one original is to be
+       * > presented**. … When an insurance policy is presented in more than one original, and does not
+       * > indicate the number of originals that have been issued, **the number presented will be
+       * > considered to be the number of originals issued**.
+       *
+       * Sin esta mitad el renglón empuja a pedirle al papel un dato que no tiene por qué traer.
+       */
       porQue:
-        "si el papel dice que se emitió en más de un original hay que presentarlos todos, aunque el crédito haya pedido menos",
+        "si el papel dice que se emitió en más de un original hay que presentarlos todos, aunque el crédito haya pedido menos; si no dice en cuántos se emitió no hay nada que exigirle, y los originales presentados se toman por todos los emitidos (Opiniones R 359 y R 841 de la ICC)",
       documentos: ["documento de seguro"],
     });
   }

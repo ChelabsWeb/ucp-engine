@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOCUMENTOS_CSU2025099, SWIFT_CSU2025099 } from "./fixtures";
+import { quedaEspanol, textoEnIngles } from "./ingles";
 import type { DocAnalizado } from "./presentacion";
 import { parseMT700 } from "./swift-lc";
 import { verificacionesManuales } from "./verificaciones-manuales";
@@ -63,6 +64,13 @@ describe("lo que queda del lado humano", () => {
     expect(v?.fuente).toBe("UCP 600 28b");
     expect(v?.que).toContain("declara");
     expect(v?.porQue).toContain("aunque el crédito haya pedido menos");
+    /*
+     * Y la otra mitad (Opinión R 841): el papel no tiene que declarar cuántos se emitieron. Sin ella el
+     * renglón empuja a exigirle un dato que el artículo 28 no pide.
+     */
+    expect(v?.porQue).toContain("si no dice en cuántos se emitió no hay nada que exigirle");
+    expect(v?.porQue).toContain("R 841");
+    expect(quedaEspanol(textoEnIngles(v?.porQue ?? "")), textoEnIngles(v?.porQue ?? "")).toBeNull();
     expect(v?.documentos).toEqual(["documento de seguro"]);
   });
 
