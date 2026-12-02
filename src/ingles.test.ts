@@ -528,3 +528,21 @@ describe("las fuentes de los hallazgos, en inglés", () => {
     for (const f of ["UCP 600 14d", "48", "46A+3", "ISBP 821 C8"]) expect(fuenteEnIngles(f)).toBe(f);
   });
 });
+
+describe("tres evidencias que salían a medias y el control no veía (2-dic-2026)", () => {
+  it.each([
+    ["factura en USD", "invoice in USD"],
+    ["factura en $", "invoice in $"],
+    ["seguro en EUR", "insurance in EUR"],
+    [
+      "asegurado 110.000 · mínimo exigible 110.000 (110 % de 100.000)",
+      "insured 110,000 · minimum required 110,000 (110 % of 100,000)",
+    ],
+    [
+      "el crédito pide 1200 KGS y la factura no declara una cantidad total: verificar a mano. La ausencia de un total no es discrepancia por sí misma (Opinión TA 962rev), pero sin él no hay con qué comparar",
+      "the credit calls for 1200 KGS and the invoice states no total quantity: check by hand. The absence of a total is not in itself a discrepancy (ICC Opinion TA 962rev), but without it there is nothing to compare against",
+    ],
+  ])("«%s»", (es, en) => {
+    expect(textoEnIngles(es)).toBe(en);
+  });
+});

@@ -194,6 +194,19 @@ const REEMPLAZOS: [RegExp, string][] = [
   [/^Seguro en la moneda del crédito/g, "Insurance in the currency of the credit"],
   [/^asegurado /g, "insured "],
   [/ · mínimo exigible /g, " · minimum required "],
+  /*
+   * Tres evidencias que salían a medias —«invoice en USD», «(110 % de 100,000)», «the credit pide 1200
+   * KGS»— y que ningún control veía: «en», «de» y «pide» no están en `quedaEspanol` porque sueltas son
+   * también inglés o nombres. Las encontró la recorrida de pantalla del registro guardado (2-dic-2026) y
+   * una pasada del corpus con un filtro más ancho.
+   */
+  [/^(?:factura|invoice) en (\S+)$/g, "invoice in $1"],
+  [/^(?:seguro|insurance) en (\S+)$/g, "insurance in $1"],
+  [/ \((\d+) % de ([\d.,]+)\)$/g, " ($1 % of $2)"],
+  [
+    /^(?:el crédito|the credit) pide (\S+ \S+) (?=y la factura no declara|and the invoice states no total)/g,
+    "the credit calls for $1 ",
+  ],
   [/^cubre de /g, "it covers from "],
   [/ · el crédito pide de /g, " · the credit calls for cover from "],
   [/^seguro (.+) · embarque /g, "insurance $1 · shipment "],
