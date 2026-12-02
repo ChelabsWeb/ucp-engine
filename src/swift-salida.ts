@@ -36,6 +36,11 @@ const EQUIVALENTES: [RegExp, string][] = [
   [/[«»""]/g, "'"],
   [/['']/g, "'"],
   [/[—–]/g, "-"],
+  /* Lo que trae la evidencia de un hallazgo: «BL … → límite … · presentada …» y «(±10 %)». Como espacio
+     se perdía la separación entre las dos fechas y la tolerancia quedaba en «( 10 PCT)». */
+  [/[→·]/g, "-"],
+  [/±/g, "+/-"],
+  [/=/g, "EQUALS"],
   [/[…]/g, "..."],
   [/[%]/g, " PCT"],
   [/[&]/g, " AND "],

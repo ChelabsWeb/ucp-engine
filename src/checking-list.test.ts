@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { avisoDeRechazo, checkingList, plazoDeAviso } from "./checking-list";
+import { avisoDeRechazo, checkingList, motivoDeRechazo, plazoDeAviso } from "./checking-list";
 import type { ResultadoExamen } from "./examen";
 import { quedaEspanol } from "./ingles";
+import { mt734 } from "./mt734";
+import type { ReglaPresentacion } from "./presentacion";
 import type { LcInfo } from "./types";
 
 /**
@@ -268,5 +270,125 @@ describe("el reloj del artículo 16(d)", () => {
       destino: "DEVUELVE",
     })!;
     expect(plazoDeAviso(presentado, dia(2025, 4, 14)).limite.getTime()).toBe(a.limite.getTime());
+  });
+});
+
+/**
+ * **El motivo de rechazo, redactado como motivo y no como exigencia.**
+ *
+ * El título de una regla dice lo que el crédito o las UCP **piden** —«Presentada dentro de 21 días del BL y
+ * antes del vencimiento», «El total girado no excede el crédito»— y es lo que conviene leer en la mesa, al
+ * lado de su estado. Pero el MT734, el MT750 y el MT752 llevaban ese título solo, y en el campo 77J de un
+ * aviso de rechazo «2. Presented within 21 days of the bill of lading date and before expiry» **afirma que
+ * cumple**. Lo encontró leer los borradores que la mesa baja (2-dic-2026): ningún test miraba qué decía el
+ * 77J, solo que entrara.
+ */
+describe("el motivo de rechazo dice la discrepancia, no la exigencia", () => {
+  const r = (id: string, regla: string, evidencia: string, estado = "DISCREPANCIA", fuente = "48") =>
+    ({ id, fuente, regla, estado, evidencia }) as ReglaPresentacion;
+
+  it("la presentación tardía se llama así y dice las fechas", () => {
+    const m = motivoDeRechazo(
+      r(
+        "plazo",
+        "Presentada dentro de 21 días del BL y antes del vencimiento",
+        "BL 08-nov-2026 → límite 30/11/2026 · presentada 2/12/2026 — el límite caía en un día en que el banco está cerrado y se corre al primer día hábil siguiente (art. 29 a)",
+      ),
+    );
+    expect(m).toBe("Late presentation: B/L 08-Nov-2026 → limit 30/11/2026 · presented 2/12/2026");
+  });
+
+  it.each([
+    ["giro-vencimiento", "Presentada antes del vencimiento (15-jun-2098)", "Presented after the expiry of the credit"],
+    ["ultimo-embarque", "A bordo a más tardar el 30-abr-2022", "Late shipment"],
+    ["giro-saldo", "El total girado no excede el crédito", "Credit overdrawn"],
+    ["fac-monto", "Factura dentro del importe del crédito (USD 8.000)", "Credit overdrawn"],
+  ])("«%s» lleva el nombre que un banco le da", (id, titulo, nombre) => {
+    const m = motivoDeRechazo(r(id, titulo, ""));
+    expect(m).toBe(nombre);
+    // y nunca el título solo, que es lo que afirmaba que cumple
+    expect(m).not.toMatch(/^(Presented (within|before)|On board|The total drawn|Invoice within)/);
+  });
+
+  it("el documento que no está en el paquete: «Not presented», con la línea del 46A", () => {
+    expect(
+      motivoDeRechazo(
+        r(
+          "46A+3",
+          "CERTIFICATE OF URUGUAY ORIGIN IN 02 FOLD",
+          "No está en el paquete · 2 ejemplares",
+          "FALTA",
+          "46A+3",
+        ),
+      ),
+    ).toBe("Not presented: CERTIFICATE OF URUGUAY ORIGIN IN 02 FOLD");
+  });
+
+  it("el cruce entre documentos ya dice el hecho en el título, y va tal cual", () => {
+    const titulo =
+      'Package type: commercial invoice says "BAGS", packing list says "Bags", bill of lading says "CARTONS"';
+    expect(motivoDeRechazo(r("x-tipoBulto", titulo, "Los documentos del mismo embarque no deben contradecirse"))).toBe(
+      `Conflicting data: ${titulo}`,
+    );
+  });
+
+  it("el resto: «Not complied with» delante de la exigencia, y lo que el documento dice si es breve", () => {
+    expect(
+      motivoDeRechazo(r("flete", "Bill of lading marked FREIGHT PREPAID", "the bill of lading reads FREIGHT COLLECT")),
+    ).toBe("Not complied with: Bill of lading marked FREIGHT PREPAID - the bill of lading reads FREIGHT COLLECT");
+    const larga = "x".repeat(200);
+    expect(motivoDeRechazo(r("flete", "Bill of lading marked FREIGHT PREPAID", larga))).toBe(
+      "Not complied with: Bill of lading marked FREIGHT PREPAID",
+    );
+  });
+
+  it("sin los hechos, para el aviso en texto que los pone en su propio renglón", () => {
+    expect(
+      motivoDeRechazo(r("flete", "Bill of lading marked FREIGHT PREPAID", "the bill of lading reads FREIGHT COLLECT"), {
+        conHechos: false,
+      }),
+    ).toBe("Not complied with: Bill of lading marked FREIGHT PREPAID");
+  });
+
+  it("el aviso del artículo 16 numera el motivo y no el título de la regla", () => {
+    const a = avisoDeRechazo(lc, conDiscrepancias, {
+      fechaPresentacion: dia(2025, 4, 10),
+      destino: "DEVUELVE",
+      hoy: dia(2025, 4, 14),
+    })!;
+    expect(a.texto).toContain(" 2. Not complied with: Bill of lading marked FREIGHT PREPAID");
+    expect(a.texto).toContain("    the bill of lading reads FREIGHT COLLECT");
+    expect(a.texto).not.toMatch(/^\s*\d+\. Bill of lading marked FREIGHT PREPAID$/m);
+  });
+
+  it("y el 77J de un MT734 armado con los motivos no afirma que la presentación cumple", () => {
+    const motivos = [
+      r(
+        "plazo",
+        "Presentada dentro de 21 días del BL y antes del vencimiento",
+        "BL 08-nov-2026 → límite 30/11/2026 · presentada 2/12/2026",
+      ),
+      r(
+        "giro-saldo",
+        "El total girado no excede el crédito (±10 %)",
+        "USD 0,00 girados + USD 8.800,00 de esta presentación = USD 8.800,00 · tope USD 8.000,00",
+      ),
+    ].map((x) => motivoDeRechazo(x));
+    const m = mt734({
+      referenciaPropia: "RFS-1",
+      referenciaPresentador: "LC-1",
+      fechaUtilizacion: dia(2026, 12, 2),
+      moneda: "USD",
+      monto: 8800,
+      discrepancias: motivos,
+      destino: "RETIENE_ESPERANDO_INSTRUCCIONES",
+    });
+    // el campo corta a cincuenta columnas: se compara sin los saltos
+    const corrido = m.texto.replace(/\n/g, " ");
+    expect(corrido).toContain("1. Late presentation: B/L 08-Nov-2026 - limit 30/11/2026 - presented 2/12/2026");
+    expect(corrido).toContain(
+      "2. Credit overdrawn: USD 0.00 drawn + USD 8,800.00 of this presentation EQUALS USD 8,800.00 - cap USD 8,000.00",
+    );
+    expect(corrido).not.toMatch(/Presented within|does not exceed/);
   });
 });

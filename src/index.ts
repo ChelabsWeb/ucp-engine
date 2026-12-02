@@ -34,7 +34,7 @@ export type { DocCertificado } from "./certificados";
 export { aparearConExigencias, CAMPOS_CERTIFICADO, paisDeOrigenExigido, reglasCertificados } from "./certificados";
 export type { AvisoRechazo, DestinoDocumentos, EncabezadoChecking, PlazoDeAviso } from "./checking-list";
 /** La hoja que el examinador firma y el aviso de rechazo del artículo 16. */
-export { avisoDeRechazo, checkingList, plazoDeAviso } from "./checking-list";
+export { avisoDeRechazo, checkingList, motivoDeRechazo, plazoDeAviso } from "./checking-list";
 /** Checklist de documentos derivado del crédito y del incoterm. */
 export { generarChecklist } from "./checklist";
 export type {
