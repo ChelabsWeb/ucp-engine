@@ -320,6 +320,12 @@ const PALABRAS_DE_LA_ANOTACION = new Set([
   "STATED",
   "HEREIN",
   "HEREON",
+  /*
+   * Y la variante de la Opinión **R 644**: *«Shipped on board in apparent good order and condition for
+   * carriage to the port of discharge»*. «CARRIAGE» salía como posible buque de pre-acarreo.
+   */
+  "CARRIAGE",
+  "DISCHARGE",
 ]);
 
 /* Los meses, que son parte de la fecha y no nombran nada. */

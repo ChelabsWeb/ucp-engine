@@ -3492,6 +3492,17 @@ describe("el buque de la anotación de a bordo (R 350 contra TA 743rev)", () => 
     expect(r).toBeUndefined();
   });
 
+  it("ni la variante «for carriage to the port of discharge» (R 644)", () => {
+    const r = buscar(
+      conAnotacion(
+        "SHIPPED ON BOARD IN APPARENT GOOD ORDER AND CONDITION FOR CARRIAGE TO THE PORT OF DISCHARGE",
+        "STELLA AUSTRAL",
+      ),
+      "ucp-20a-ii-buque",
+    );
+    expect(r).toBeUndefined();
+  });
+
   it("y con «intended vessel» tampoco: ahí manda la otra rama del inciso", () => {
     expect(
       buscar(conAnotacion("SHIPPED ON BOARD UNI-PROMOTE ON 20-AUG-2026", "INTENDED VESSEL STELLA"), "ucp-20a-ii-buque"),
