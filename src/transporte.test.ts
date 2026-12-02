@@ -332,3 +332,79 @@ describe("la abreviatura del capitán (DOCDEX 284)", () => {
     expect(f.capacidad).toBe("TRANSPORTISTA");
   });
 });
+
+/**
+ * El nombre metido entre la preposición y la capacidad (Opinión **TA 890**)
+ *
+ * El bloque del caso es «ROH on behalf of HAP – the Carrier», y el emisor rechazó con *«Signing capacity
+ * not specified»*. La Banking Commission le dio la razón —*«does not remove the requirement to indicate
+ * that XYZ is acting in the capacity as an agent … The bill of lading is discrepant»*— y la propia Opinión
+ * trae la forma correcta: *«ROH as agent on behalf of HAP»*.
+ *
+ * Medido antes: las **dos** salían sin capacidad reconocida, porque el ancla solo admite palabras de
+ * relleno entre la preposición y la capacidad, y acá en el medio va el nombre del transportista.
+ */
+describe("el nombre entre la preposición y la capacidad (Opinión TA 890)", () => {
+  it("la forma que la ICC da por correcta se lee: agente del transportista", () => {
+    for (const f of [
+      "ROH as agent on behalf of HAP - the Carrier",
+      "ROH as agent on behalf of HAP \u2013 the Carrier",
+      "ROH SHIPPING LTD as agents for HAP LINES A/S as carrier",
+      "ROH as agent for and on behalf of HAP LINES, the carrier",
+    ]) {
+      expect(leerFirma(f), f).toEqual({ capacidad: "TRANSPORTISTA", porAgente: true });
+    }
+  });
+
+  it("y el transportista que firma por sí mismo, con su nombre delante de la capacidad", () => {
+    expect(leerFirma("For and on behalf of HAP LINES, as carrier").capacidad).toBe("TRANSPORTISTA");
+    expect(leerFirma("For HAP LINES (the carrier)").capacidad).toBe("TRANSPORTISTA");
+  });
+
+  it("la forma discrepante se reconoce como lo que es: firma por otro y no dice en calidad de qué", () => {
+    expect(leerFirma("ROH on behalf of HAP - the Carrier").sinCapacidadDelFirmante).toEqual({
+      firmante: "ROH",
+      por: "HAP",
+      capacidad: "TRANSPORTISTA",
+    });
+    expect(leerFirma("ROH LTD for and on behalf of HAP LINES, the owners").sinCapacidadDelFirmante).toEqual({
+      firmante: "ROH LTD",
+      por: "HAP LINES",
+      capacidad: "ARMADOR",
+    });
+  });
+
+  describe("y cada condición está para no inventar una discrepancia", () => {
+    const noLoEs = (f: string) => expect(leerFirma(f).sinCapacidadDelFirmante, f).toBeUndefined();
+
+    it("la palabra «agent» en cualquier parte del bloque alcanza", () => {
+      noLoEs("ROH on behalf of HAP - the Carrier, as agents");
+      noLoEs("ROH as agent on behalf of HAP - the Carrier");
+    });
+    it("sin firmante delante puede ser el propio transportista", () => {
+      noLoEs("For and on behalf of HAP - the Carrier");
+      noLoEs("Signed on behalf of HAP - the Carrier");
+    });
+    it("sin el tercero nombrado no se sabe que el firmante no es él", () => {
+      noLoEs("HAP LINES LTD for and on behalf of the carrier");
+    });
+    it("el firmante que es el mismo nombrado firma por sí", () => {
+      noLoEs("HAP on behalf of HAP - the Carrier");
+    });
+    it("un «X for Y» suelto no alcanza para rechazar", () => {
+      noLoEs("ROH for HAP - the Carrier");
+    });
+    it("el capitán que firma por el armador es R 835, y no cambia", () => {
+      noLoEs("MASTER on behalf of HAP - the Owners");
+      expect(leerFirma("MV STELLA · MASTER · ON BEHALF OF OWNERS")).toEqual({ capacidad: "CAPITAN", porAgente: false });
+    });
+  });
+
+  it("y el casillero del capitán de R 834 sigue sin volverse la capacidad, con coma o sin ella", () => {
+    const conComa = "xxx as agent for and on behalf of Dampskibsselskabet Norden A/S, Captain: Capt Mabe T. Benagua";
+    const sinComa =
+      "xxx as agent for and on behalf of the carrier Dampskibsselskabet Norden A/S Captain: Capt Mabe T. Benagua";
+    expect(leerFirma(conComa).capacidad).not.toBe("CAPITAN");
+    expect(leerFirma(sinComa)).toEqual({ capacidad: "TRANSPORTISTA", porAgente: true });
+  });
+});

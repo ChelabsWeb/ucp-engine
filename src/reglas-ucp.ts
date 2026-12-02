@@ -2053,9 +2053,32 @@ function reglaFirmaTransporte(bl: DocAnalizado, modo: ModoTransporte): ReglaPres
     ];
   }
 
-  const { capacidad, porAgente, ambigua } = leerFirma(texto);
+  const { capacidad, porAgente, ambigua, sinCapacidadDelFirmante } = leerFirma(texto);
   const admitidas = capacidadesAdmitidas(modo);
   const comoLasLlama = admitidas.map((c) => NOMBRE_CAPACIDAD[c]).join(", ");
+
+  /*
+   * **Firma uno por cuenta de otro y no dice en calidad de qué (Opinión TA 890).**
+   *
+   * Es la única forma de bloque de firma en la que el motor **rechaza por lo que falta** y no por lo que
+   * dice, y por eso es angosta: `firmaSinCapacidad` la reconoce solo cuando el bloque empieza por el
+   * firmante, nombra al tercero con su capacidad detrás y no trae la palabra «agent» en ninguna parte. Una
+   * capacidad que simplemente no se reconoce sigue saliendo en ATENCION, más abajo.
+   *
+   * Al courier no le toca: el artículo 25 pide el sello o la firma del servicio nombrado y no conoce agentes.
+   */
+  if (sinCapacidadDelFirmante && modo !== "COURIER") {
+    const { firmante, por, capacidad: delTercero } = sinCapacidadDelFirmante;
+    return [
+      regla(
+        "ucp-firma-transporte",
+        fuente,
+        "Con qué capacidad se firmó el documento de transporte",
+        "DISCREPANCIA",
+        `dice "${texto}": "${firmante}" firma por cuenta de "${por}", a quien nombra como ${NOMBRE_CAPACIDAD[delTercero]}, y no dice con qué capacidad firma — "on behalf of" no quita la exigencia de indicar que actúa como agente (Opinión TA 890 de la ICC, que da por correcta la forma "as agent on behalf of")`,
+      ),
+    ];
+  }
 
   /*
    * **El bloque que declara más de una capacidad tiene su propia evidencia (Opinión R 354).**

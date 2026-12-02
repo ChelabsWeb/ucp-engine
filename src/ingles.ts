@@ -2066,6 +2066,14 @@ const REEMPLAZOS: [RegExp, string][] = [
     " and no capacity was recognised: check by hand that it is signed by ",
   ],
   [/, o un agente nombrado por cuenta de alguno de ellos$/g, ", or a named agent on behalf of any of them"],
+  /* Opinión TA 890: firma uno por cuenta de otro y no dice en calidad de qué. Va en pedazos entre las citas. */
+  [/ firma por cuenta de (?=\u0000)/g, " signs on behalf of "],
+  [/, a quien nombra como /g, ", which it names as "],
+  [/, y no dice con qué capacidad firma — /g, ", and does not state the capacity in which it signs — "],
+  [
+    / no quita la exigencia de indicar que actúa como agente \(Opinión TA 890 de la ICC, que da por correcta la forma /g,
+    " does not remove the requirement to indicate that it is acting as an agent (ICC Opinion TA 890, which gives as correct the form ",
+  ],
   /* Opinión R 354: el bloque que declara dos capacidades a la vez */
   [
     / y declara más de una capacidad a la vez: la Opinión R 354 dice que el agente tendría que haber tachado una y que así no se sabe en cuál firma — verificar en el papel si una está tachada$/g,
