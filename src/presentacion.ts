@@ -2052,14 +2052,39 @@ export function precheckPresentacion(input: {
         ?.map((t) => parseFecha(t))
         .filter((d): d is Date => d !== null);
       const hayOtraEnPlazo = f > l && (otrasFechas ?? []).some((d) => d <= l);
+      /*
+       * **Y al revés: el campo dentro del plazo y la anotación con una fecha posterior (Opinión R 572 /
+       * TA 465).**
+       *
+       * Un conocimiento con «shipped on board» preimpreso —cuya fecha de emisión vale por la de
+       * embarque— que **además** trae una anotación de a bordo con otra fecha: *«the date of the on
+       * board notation must be used as the date of shipment for the purposes of establishing compliance
+       * under the credit terms. The fact that the document would show two "shipped on board" dates, will
+       * not be a reason for rejection»*. Es lo que el 20 (a) (ii) de las UCP 600 dejó escrito: la fecha
+       * de emisión es la de embarque **salvo** que haya una anotación con fecha.
+       *
+       * Esta regla lee **una** fecha del campo, y si ahí quedó la de emisión daba el embarque por bueno
+       * con la anotación tardía a la vista: un embarque tardío que salía OK. No rechaza sola, por la
+       * misma razón por la que la rama de arriba no aprueba sola: la anotación posterior puede ser la
+       * de un buque de trasbordo (R 350 / R 457) y eso el motor no lo distingue. Pero **no puede
+       * afirmar que el embarque fue en plazo** con una fecha fuera de plazo escrita en la anotación.
+       *
+       * **Solo cuando ninguna fecha de la anotación está en plazo.** Con dos anotaciones y la primera
+       * dentro —el caso de R 459, cargada la del puerto de carga— el campo **es** una fecha de la
+       * anotación y la ICC dijo que cumple: la segunda es información adicional.
+       */
+      const otraFueraDePlazo =
+        f <= l && otrasFechas?.length && otrasFechas.every((d) => d > l) ? otrasFechas[0] : undefined;
       reglas.push({
         id: "ultimo-embarque",
         fuente: "44C",
         regla: `A bordo a más tardar el ${lc.limiteEmbarque}`,
-        estado: f > l ? (hayOtraEnPlazo ? "ATENCION" : "DISCREPANCIA") : "OK",
-        evidencia: hayOtraEnPlazo
-          ? `BL a bordo ${ab}, fuera de plazo, pero la anotación de a bordo trae otra fecha que está dentro: si esa primera anotación es del puerto de carga que el crédito admite, es la fecha del embarque y la segunda es información adicional (Opinión R 459 de la ICC); si es un pre-acarreo desde otro lugar, manda la del buque oceánico (Opinión R 350). Verificar en el papel`
-          : `BL a bordo ${ab}`,
+        estado: f > l ? (hayOtraEnPlazo ? "ATENCION" : "DISCREPANCIA") : otraFueraDePlazo ? "ATENCION" : "OK",
+        evidencia: otraFueraDePlazo
+          ? `BL a bordo ${ab}, dentro del plazo, pero la anotación de a bordo trae una fecha posterior al límite (${otraFueraDePlazo.toLocaleDateString("es-UY")}): si esa anotación es la del embarque en el puerto de carga, su fecha es la de embarque aunque el documento tenga otra —la de emisión de un «shipped on board» preimpreso— y el embarque es tardío (UCP 600 20 a ii; Opinión R 572). Que el documento muestre dos fechas no es motivo de rechazo. Verificar cuál es`
+          : hayOtraEnPlazo
+            ? `BL a bordo ${ab}, fuera de plazo, pero la anotación de a bordo trae otra fecha que está dentro: si esa primera anotación es del puerto de carga que el crédito admite, es la fecha del embarque y la segunda es información adicional (Opinión R 459 de la ICC); si es un pre-acarreo desde otro lugar, manda la del buque oceánico (Opinión R 350). Verificar en el papel`
+            : `BL a bordo ${ab}`,
       });
     }
   }
