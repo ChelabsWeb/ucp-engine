@@ -359,11 +359,17 @@ export function buqueDeLaAnotacion(
   const distintivasDelBuque = palabras(nombre).filter(
     (w) => w.length > 3 && !/\d/.test(w) && !/^(?:VESSEL|BUQUE)$/.test(w),
   );
-  const entero =
-    nombre.length > 1 &&
-    new RegExp(`(?:^|[^A-Z0-9])${nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Z0-9])`).test(texto);
-  const nombraAlBuque =
-    entero || (distintivasDelBuque.length > 0 && distintivasDelBuque.every((w) => texto.includes(w)));
+  /*
+   * El nombre que solo trae genéricos —«VESSEL A V.819»— se busca por sus palabras sin número, en orden y
+   * como palabras: así «VESSEL A V.819W» lo nombra (laudo DOCDEX 287, el viaje escrito distinto) y «VESSEL
+   * MX» no nombra al «VESSEL M».
+   */
+  const todas = palabras(nombre);
+  const sinNumero = todas.filter((w) => !/\d/.test(w));
+  /* «VESSEL 7» no puede buscarse como «VESSEL» a secas: si lo que queda es solo el genérico, va entero. */
+  const nucleo = sinNumero.some((w) => !/^(?:VESSEL|BUQUE)$/.test(w)) ? sinNumero : todas;
+  const entero = nucleo.length > 0 && new RegExp(`(?:^|[^A-Z0-9])${nucleo.join("[^A-Z0-9]+")}(?![A-Z0-9])`).test(texto);
+  const nombraAlBuque = distintivasDelBuque.length > 0 ? distintivasDelBuque.every((w) => texto.includes(w)) : entero;
 
   const delPuerto = new Set(palabras(puertoDeCarga ?? ""));
   const sobra = palabras(texto).filter(
