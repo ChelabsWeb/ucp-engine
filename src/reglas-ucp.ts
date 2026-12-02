@@ -3470,6 +3470,86 @@ function reglasSeguro(
         : sinLeer("ucp-28f-iii", "UCP 600 28f-iii", "La cobertura va del embarque al destino", "el tramo cubierto"),
     );
   }
+
+  /*
+   * **El seguro que arranca en el puerto cuando el multimodal recibe la carga antes (Opinión R 679).**
+   *
+   * Crédito con toma a cargo en «USA», multimodal con recepción en Piscataway, NJ y puerto de carga New
+   * York, y una póliza de New York a Sovetskaya Gavan:
+   *
+   *   «The multimodal transport document evidences shipment effected from Piscataway, NJ (an inland
+   *   point) to New York port, thence to Sovetskaya Gavan port. The insurance document presented under
+   *   the credit must … cover the goods between the point of shipment, dispatch or taking in charge and
+   *   the point of discharge or final destination. An insurance document providing coverage from New
+   *   York to Sovetskaya Gavan is not acceptable.»
+   *
+   * La regla de arriba compara contra **el crédito**, y «New York USA» está dentro de «USA»: daba OK
+   * sobre lo que la Opinión rechaza. El tramo sin cubrir solo se ve cruzando el seguro con el documento
+   * de transporte, y **no hace falta geografía**: los tres textos —recepción, puerto de carga y arranque
+   * de la cobertura— salen de los papeles, y lo que se pregunta es si la cobertura arranca en el segundo
+   * cuando el primero es otro.
+   *
+   * Los frenos, cada uno con su motivo:
+   * - **solo sobre un multimodal.** En un puerto a puerto el crédito pidió embarque desde el puerto, y un
+   *   seguro desde el puerto cumple aunque el conocimiento traiga un lugar de recepción;
+   * - **si el crédito nombra ese puerto como su lugar de embarque, ATENCION y no rechazo.** El inciso dice
+   *   «as stated in the credit», y el crédito de la Opinión decía «USA», no el puerto: con el puerto
+   *   nombrado la Opinión no decide, y se dicen las dos lecturas;
+   * - **si la cobertura ya contradice al crédito, calla**: la discrepancia la da la regla de arriba y
+   *   sería contar dos veces el mismo defecto;
+   * - sin la casilla leída, con la casilla en blanco, con la recepción y el puerto en el mismo lugar o con
+   *   la cobertura arrancando en un tercer lugar, no emite nada.
+   */
+  const recepcionSeg = val(transporteSeg, "lugarRecepcion");
+  const puertoDelTransporte = val(transporteSeg, "puertoEmbarque");
+  if (
+    transporteSeg &&
+    modoDelDocumento(transporteSeg.campos).modo === "MULTIMODAL" &&
+    recepcionSeg &&
+    !CASILLA_EN_BLANCO.test(recepcionSeg) &&
+    puertoDelTransporte &&
+    !coincideLugar(recepcionSeg, puertoDelTransporte) &&
+    desde &&
+    fechaEnTexto(desde) === null
+  ) {
+    const fuente = "UCP 600 28f-iii · Opinión R 679";
+    const titulo = "La cobertura arranca donde el documento de transporte recibe la carga";
+    if (coincideLugar(desde, recepcionSeg)) {
+      out.push(
+        regla(
+          "ucp-28f-iii-recepcion",
+          fuente,
+          titulo,
+          "OK",
+          `el seguro cubre desde "${desde}" y el documento de transporte recibe la carga en "${recepcionSeg}"`,
+        ),
+      );
+    } else if (coincideLugar(desde, puertoDelTransporte)) {
+      const delCredito = ctx.puertoEmbarque;
+      const yaLaRechazaElCredito = !!delCredito && veredictoLugar(desde, delCredito).estado === "DISCREPANCIA";
+      const elCreditoNombraEsePuerto =
+        !!delCredito &&
+        !esZonaDeLugares(delCredito) &&
+        delCredito
+          .toUpperCase()
+          .split(/[^A-ZÀ-Ý]+/)
+          .some((w) => w.length > 3 && !GENERICAS_DE_LUGAR.has(w)) &&
+        coincideLugar(delCredito, puertoDelTransporte);
+      if (!yaLaRechazaElCredito) {
+        out.push(
+          regla(
+            "ucp-28f-iii-recepcion",
+            fuente,
+            titulo,
+            elCreditoNombraEsePuerto ? "ATENCION" : "DISCREPANCIA",
+            elCreditoNombraEsePuerto
+              ? `el seguro cubre desde "${desde}", que es el puerto de carga, y el documento de transporte recibe la carga antes, en "${recepcionSeg}"; el crédito nombra "${delCredito}" como lugar de embarque: si ese es el lugar de toma a cargo que el crédito indica, la cobertura cumple, y si el crédito admite la toma a cargo en otro lugar, el tramo de "${recepcionSeg}" a "${puertoDelTransporte}" queda sin cubrir (Opinión R 679 de la ICC). Verificar`
+              : `el seguro cubre desde "${desde}", que es el puerto de carga, y el documento de transporte recibe la carga antes, en "${recepcionSeg}": el tramo de "${recepcionSeg}" a "${puertoDelTransporte}" queda sin cubrir, y el seguro tiene que cubrir desde el lugar de toma a cargo que evidencia el documento multimodal (Opinión R 679 de la ICC)`,
+          ),
+        );
+      }
+    }
+  }
   return out;
 }
 

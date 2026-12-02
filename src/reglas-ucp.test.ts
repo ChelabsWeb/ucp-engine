@@ -1923,6 +1923,104 @@ describe("el documento de seguro (UCP 600 art. 28), lo que el artículo sí dice
     }).find((x) => x.id === "ucp-28f-iii");
     expect(r?.estado).not.toBe("DISCREPANCIA");
   });
+
+  /*
+   * **El seguro que arranca en el puerto cuando el multimodal recibe la carga antes (Opinión R 679).**
+   *
+   * Crédito con toma a cargo en «USA», multimodal con recepción en Piscataway, NJ y puerto de carga New
+   * York, y una póliza que cubre de New York a Sovetskaya Gavan: *«An insurance document providing
+   * coverage from New York to Sovetskaya Gavan is not acceptable.»* Contra el crédito solo, «New York
+   * USA» está dentro de «USA» y el 28 (f) (iii) daba OK: el tramo sin cubrir solo se ve cruzando el
+   * seguro con el documento de transporte.
+   */
+  describe("la cobertura arranca donde el multimodal recibe la carga (Opinión R 679)", () => {
+    const multimodal = (over: Partial<Record<keyof CamposDoc, { valor: string; confianza: number }>> = {}) => ({
+      tipo: "BL" as const,
+      campos: doc({
+        tipoTransporte: campo("MULTIMODAL"),
+        lugarRecepcion: campo("PISCATAWAY, NJ"),
+        puertoEmbarque: campo("NEW YORK USA"),
+        puertoDestino: campo("SOVETSKAYA GAVAN, RUSSIA"),
+        ...over,
+      }),
+    });
+    const R679 = { puertoEmbarque: "USA", puertoDestino: "SOVETSKAYA GAVAN, RUSSIA" };
+    const cruce = (desde: string, transporte: DocAnalizado = multimodal(), ctxOver: Partial<ContextoCredito> = R679) =>
+      conSeguro(
+        { coberturaDesde: campo(desde), coberturaHasta: campo("SOVETSKAYA GAVAN") },
+        [transporte],
+        {},
+        ctxOver,
+      ).find((x) => x.id === "ucp-28f-iii-recepcion");
+
+    it("desde el puerto de carga, con la recepción en otro lugar: discrepancia", () => {
+      const r = cruce("NEW YORK USA");
+      expect(r?.estado).toBe("DISCREPANCIA");
+      expect(r?.evidencia).toMatch(/PISCATAWAY/);
+      expect(r?.evidencia).toMatch(/NEW YORK/);
+      expect(r?.evidencia).toMatch(/R 679/);
+    });
+
+    it("desde el lugar de recepción: cumple", () => {
+      expect(cruce("WAREHOUSE PISCATAWAY NJ")?.estado).toBe("OK");
+    });
+
+    it("si el crédito nombra ese puerto como lugar de embarque, no rechaza: lo manda a verificar", () => {
+      // 28 (f) (iii): «as stated in the credit». El crédito de R 679 decía «USA», no el puerto.
+      expect(cruce("NEW YORK USA", multimodal(), { ...R679, puertoEmbarque: "NEW YORK" })?.estado).toBe("ATENCION");
+    });
+
+    it("si el crédito nombra el lugar de recepción, la discrepancia ya la da el 28 (f) (iii) y no se duplica", () => {
+      const reglas = conSeguro(
+        { coberturaDesde: campo("NEW YORK USA"), coberturaHasta: campo("SOVETSKAYA GAVAN") },
+        [multimodal()],
+        {},
+        { ...R679, puertoEmbarque: "PISCATAWAY, NJ" },
+      );
+      expect(reglas.find((x) => x.id === "ucp-28f-iii")?.estado).toBe("DISCREPANCIA");
+      expect(reglas.find((x) => x.id === "ucp-28f-iii-recepcion")).toBeUndefined();
+    });
+
+    it("sobre un marítimo puerto a puerto no corre: el crédito pidió embarque desde el puerto", () => {
+      expect(cruce("NEW YORK USA", multimodal({ tipoTransporte: campo("MARITIMO") }))).toBeUndefined();
+    });
+
+    it("con la recepción y el puerto en el mismo lugar no hay tramo previo", () => {
+      expect(cruce("NEW YORK USA", multimodal({ lugarRecepcion: campo("NEW YORK CY") }))).toBeUndefined();
+    });
+
+    it("sin la casilla de recepción leída, o en blanco, no emite nada", () => {
+      expect(cruce("NEW YORK USA", multimodal({ lugarRecepcion: undefined }))).toBeUndefined();
+      expect(cruce("NEW YORK USA", multimodal({ lugarRecepcion: campo("N/A") }))).toBeUndefined();
+    });
+
+    it("si la cobertura arranca en un tercer lugar, calla: no sabe geografía", () => {
+      expect(cruce("NEW JERSEY")).toBeUndefined();
+    });
+
+    it("si el campo trae una cláusula con fecha y no un lugar, calla", () => {
+      expect(cruce("COVER EFFECTIVE FROM 01-APR-2025 NEW YORK USA")).toBeUndefined();
+    });
+
+    it("los tres estados salen enteros en inglés", () => {
+      const tres = [
+        cruce("NEW YORK USA"),
+        cruce("WAREHOUSE PISCATAWAY NJ"),
+        cruce("NEW YORK USA", multimodal(), { ...R679, puertoEmbarque: "NEW YORK" }),
+      ];
+      expect(tres.map((r) => r?.estado)).toEqual(["DISCREPANCIA", "OK", "ATENCION"]);
+      for (const r of tres) {
+        for (const texto of [r?.regla ?? "", r?.evidencia ?? ""]) {
+          const en = textoEnIngles(texto);
+          expect(en, texto).not.toBe(texto);
+          expect(quedaEspanol(en), en).toBeNull();
+        }
+      }
+      expect(textoEnIngles(tres[0]?.evidencia ?? "")).toMatch(
+        /^the insurance covers from "NEW YORK USA", which is the port of loading.*\(ICC Opinion R 679\)$/,
+      );
+    });
+  });
 });
 
 describe("si las UCP 600 se aplican a este crédito (UCP 600 art. 1)", () => {
