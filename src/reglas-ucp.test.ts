@@ -1227,6 +1227,38 @@ describe("los transportes que no son marítimos ni aéreos", () => {
     });
 
     /*
+     * **Y con la casilla «Place of receipt» leída, el aviso se vuelve veredicto.** Son los hechos de la
+     * propia Opinión: el 44E dice Umea, el papel dice «place of receipt: Umea» y «port of loading:
+     * Hamburg» — *«The fact that Umea is not shown as the port of loading but as place of receipt reflects
+     * the nature of the multimodal transport that occurred.»*
+     */
+    it("19a-iii: el lugar de recepción que es el del crédito cumple (R 638 / TA 629)", () => {
+      const r = corr(multi({ puertoEmbarque: campo("BUENOS AIRES"), lugarRecepcion: campo("MONTEVIDEO") })).find(
+        (x) => x.id === "ucp-19a-iii-carga",
+      );
+      expect(r?.estado).toBe("OK");
+      expect(r?.evidencia).toContain("R 638");
+      const en = textoEnIngles(r?.evidencia ?? "");
+      expect(quedaEspanol(en), en).toBeNull();
+    });
+
+    it("19a-iii: y si ni el puerto de carga ni el lugar de recepción son el del crédito, es discrepancia", () => {
+      const r = corr(multi({ puertoEmbarque: campo("BUENOS AIRES"), lugarRecepcion: campo("ROSARIO") })).find(
+        (x) => x.id === "ucp-19a-iii-carga",
+      );
+      expect(r?.estado).toBe("DISCREPANCIA");
+      const en = textoEnIngles(r?.evidencia ?? "");
+      expect(quedaEspanol(en), en).toBeNull();
+    });
+
+    it("19a-iii: la casilla en blanco deja el aviso de antes", () => {
+      const r = corr(multi({ puertoEmbarque: campo("BUENOS AIRES"), lugarRecepcion: campo("N/A") })).find(
+        (x) => x.id === "ucp-19a-iii-carga",
+      );
+      expect(r?.estado).toBe("ATENCION");
+    });
+
+    /*
      * **Y el destino también, por la Opinión R 355** — este test afirmaba DISCREPANCIA y se reescribe al
      * revés con la autoridad, que es lo que corresponde a un test que codificaba una decisión ya
      * contestada. El inciso lo dice con todas las letras: *«the place of final destination stipulated in
@@ -3315,6 +3347,104 @@ describe("el buque de la anotación de a bordo (R 350 contra TA 743rev)", () => 
 
     it("y con «intended vessel» manda la otra rama del inciso", () => {
       expect(conPre("SHIPPED ON BOARD 20-AUG-2026", "FEEDER STAR", "INTENDED VESSEL OCEAN PEARL")).toBeUndefined();
+    });
+  });
+
+  /*
+   * **La casilla «Place of receipt», que es lo que R 644 y R 755 deciden.**
+   *
+   * R 644: *«If there is a place of receipt shown on the bill of lading and it is different from the port
+   * of loading stated in the credit, then (b) will apply … If the place of receipt is the same as that of
+   * the port of loading stated in the credit, then any on board notation need only be dated.»* R 755: con
+   * un lugar de recepción tierra adentro hace falta la anotación con buque y puerto *«even if the bill of
+   * lading is pre-printed "shipped on board in apparent good order and condition ... " or similar»*.
+   */
+  describe("la casilla de lugar de recepción (R 644 / R 755)", () => {
+    const conRecepcion = (onBoard: string, lugarRecepcion: string, over: Partial<CamposDoc> = {}) => {
+      const [bl] = conAnotacion(onBoard, "OCEAN PEARL");
+      return corre([{ ...bl, campos: { ...bl.campos, lugarRecepcion: campo(lugarRecepcion), ...over } }]);
+    };
+    const regla = (rs: ReturnType<typeof conRecepcion>) => rs.find((r) => r.id === "ucp-20a-ii-recepcion");
+    const enIngles = (r: ReturnType<typeof regla>) => textoEnIngles(r?.evidencia ?? "");
+
+    it("lugar de recepción tierra adentro y solo la leyenda preimpresa: discrepancia (R 755)", () => {
+      const r = regla(
+        conRecepcion("SHIPPED ON BOARD IN APPARENT GOOD ORDER AND CONDITION · 20-AUG-2026", "ICD PASO DE LOS TOROS"),
+      );
+      expect(r?.estado).toBe("DISCREPANCIA");
+      expect(r?.evidencia).toContain('ni el buque "OCEAN PEARL" ni el puerto de carga');
+      expect(r?.evidencia).toContain("R 644 y R 755");
+      expect(quedaEspanol(enIngles(r)), enIngles(r)).toBeNull();
+    });
+
+    it("la anotación fechada con el buque y el puerto cumple", () => {
+      const r = regla(conRecepcion("SHIPPED ON BOARD OCEAN PEARL AT MONTEVIDEO 20-AUG-2026", "ICD PASO DE LOS TOROS"));
+      expect(r?.estado).toBe("OK");
+      expect(quedaEspanol(enIngles(r)), enIngles(r)).toBeNull();
+    });
+
+    it("y dice cuál de los dos falta", () => {
+      const sinPuerto = regla(conRecepcion("SHIPPED ON BOARD OCEAN PEARL 20-AUG-2026", "ICD PASO DE LOS TOROS"));
+      expect(sinPuerto?.estado).toBe("DISCREPANCIA");
+      expect(sinPuerto?.evidencia).toContain("que no nombra el puerto de carga:");
+      expect(quedaEspanol(enIngles(sinPuerto)), enIngles(sinPuerto)).toBeNull();
+      const sinBuque = regla(conRecepcion("SHIPPED ON BOARD AT MONTEVIDEO 20-AUG-2026", "ICD PASO DE LOS TOROS"));
+      expect(sinBuque?.estado).toBe("DISCREPANCIA");
+      expect(sinBuque?.evidencia).toContain('que no nombra el buque "OCEAN PEARL":');
+      expect(quedaEspanol(enIngles(sinBuque)), enIngles(sinBuque)).toBeNull();
+    });
+
+    it("el mismo lugar —«MONTEVIDEO CY» y «MONTEVIDEO»— solo necesita la fecha (R 644)", () => {
+      const r = regla(conRecepcion("SHIPPED ON BOARD 20-AUG-2026", "MONTEVIDEO CY"));
+      expect(r?.estado).toBe("OK");
+      expect(r?.evidencia).toContain("son el mismo lugar");
+      expect(quedaEspanol(enIngles(r)), enIngles(r)).toBeNull();
+    });
+
+    it("y con el mismo lugar y un pre-acarreo declarado calla: ahí habla la regla del buque (TA 858rev)", () => {
+      const rs = conRecepcion("SHIPPED ON BOARD 20-AUG-2026", "MONTEVIDEO CY", { preAcarreo: campo("FEEDER STAR") });
+      expect(regla(rs)).toBeUndefined();
+      expect(rs.find((r) => r.id === "ucp-20a-ii-buque")?.estado).toBe("DISCREPANCIA");
+    });
+
+    it("con camión y lugar distinto, la discrepancia reemplaza al aviso del pre-acarreo", () => {
+      const rs = conRecepcion("SHIPPED ON BOARD 20-AUG-2026", "ICD PASO DE LOS TOROS", { preAcarreo: campo("TRUCK") });
+      expect(regla(rs)?.estado).toBe("DISCREPANCIA");
+      expect(rs.find((r) => r.id === "ucp-20a-ii-buque")).toBeUndefined();
+    });
+
+    it("la casilla en blanco no dice nada, y sin ella el aviso del camión queda como estaba", () => {
+      for (const vacio of ["", "-", "N/A", "NIL"]) {
+        expect(regla(conRecepcion("SHIPPED ON BOARD 20-AUG-2026", vacio)), vacio).toBeUndefined();
+      }
+      const rs = conRecepcion("SHIPPED ON BOARD 20-AUG-2026", "", { preAcarreo: campo("TRUCK") });
+      expect(rs.find((r) => r.id === "ucp-20a-ii-buque")?.estado).toBe("ATENCION");
+    });
+
+    it("sin el buque leído y con el puerto en la anotación va a verificar, no rechaza", () => {
+      const r = regla(
+        conRecepcion("SHIPPED ON BOARD AT MONTEVIDEO 20-AUG-2026", "ICD PASO DE LOS TOROS", { buque: campo("") }),
+      );
+      expect(r?.estado).toBe("ATENCION");
+      expect(quedaEspanol(enIngles(r)), enIngles(r)).toBeNull();
+    });
+
+    it("no corre con «intended vessel» ni sobre un conocimiento de fletamento", () => {
+      expect(
+        regla(
+          conRecepcion("SHIPPED ON BOARD 20-AUG-2026", "ICD PASO DE LOS TOROS", {
+            buque: campo("INTENDED VESSEL OCEAN PEARL"),
+          }),
+        ),
+      ).toBeUndefined();
+      expect(
+        regla(
+          conRecepcion("SHIPPED ON BOARD 20-AUG-2026", "ICD PASO DE LOS TOROS", {
+            tipoTransporte: campo("CHARTER PARTY BILL OF LADING"),
+            charterParty: campo("SUBJECT TO CHARTER PARTY"),
+          }),
+        ),
+      ).toBeUndefined();
     });
   });
 

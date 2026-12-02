@@ -1984,6 +1984,48 @@ const REEMPLAZOS: [RegExp, string][] = [
     /^el documento declara pre-acarreo por (.+) y la anotación dice (.+), sin nombrar al buque (.+): tiene que poder determinarse que la constancia de a bordo es sobre ese buque en el puerto de carga del crédito y no sobre el pre-acarreo; si no es evidente, hace falta una anotación con el buque y el puerto \(Opiniones R 644 y R 755 de la ICC\)$/g,
     "the document states pre-carriage by $1 and the notation reads $2, without naming the vessel $3: it must be possible to determine that the shipped on board statement relates to that vessel at the port of loading stated in the credit and not to the pre-carriage; if that is not evident, a notation showing the vessel and the port is required (ICC Opinions R 644 and R 755)",
   ],
+  /* La casilla «Place of receipt»: R 644 / R 755 en el marítimo y R 638 en el multimodal */
+  [/^el puerto de carga$/g, "the port of loading"],
+  [
+    /^La anotación de a bordo da el buque y el puerto de carga cuando la carga se recibió en otro lugar$/g,
+    "The on board notation shows the vessel and the port of loading when the goods were received at another place",
+  ],
+  [
+    /^el lugar de recepción (.+) y el puerto de carga (.+) son el mismo lugar y el documento no declara pre-acarreo: la anotación de a bordo solo necesita la fecha \(Opinión R 644 de la ICC\)$/g,
+    "the place of receipt $1 and the port of loading $2 are one and the same place and the document shows no pre-carriage: the on board notation need only be dated (ICC Opinion R 644)",
+  ],
+  [
+    /^el documento recibe la carga en (.+) y la embarca en (.+), y la anotación dice (.+), que no nombra ni el buque (.+) ni el puerto de carga: con un lugar de recepción distinto del puerto de carga hace falta una anotación de a bordo fechada con el buque y el puerto de carga, aunque el documento traiga la leyenda de a bordo preimpresa \(Opiniones R 644 y R 755 de la ICC\)$/g,
+    "the document shows receipt of the goods at $1 and loading at $2, and the notation reads $3, naming neither the vessel $4 nor the port of loading: where the place of receipt differs from the port of loading, a dated on board notation showing the vessel and the port of loading is required, even if the document bears pre-printed shipped on board wording (ICC Opinions R 644 and R 755)",
+  ],
+  [
+    /^el documento recibe la carga en (.+) y la embarca en (.+), y la anotación dice (.+), que no nombra el buque (.+): con un lugar de recepción distinto del puerto de carga hace falta una anotación de a bordo fechada con el buque y el puerto de carga, aunque el documento traiga la leyenda de a bordo preimpresa \(Opiniones R 644 y R 755 de la ICC\)$/g,
+    "the document shows receipt of the goods at $1 and loading at $2, and the notation reads $3, which does not name the vessel $4: where the place of receipt differs from the port of loading, a dated on board notation showing the vessel and the port of loading is required, even if the document bears pre-printed shipped on board wording (ICC Opinions R 644 and R 755)",
+  ],
+  [
+    /^el documento recibe la carga en (.+) y la embarca en (.+), y la anotación dice (.+), que no nombra el puerto de carga: con un lugar de recepción distinto del puerto de carga hace falta una anotación de a bordo fechada con el buque y el puerto de carga, aunque el documento traiga la leyenda de a bordo preimpresa \(Opiniones R 644 y R 755 de la ICC\)$/g,
+    "the document shows receipt of the goods at $1 and loading at $2, and the notation reads $3, which does not name the port of loading: where the place of receipt differs from the port of loading, a dated on board notation showing the vessel and the port of loading is required, even if the document bears pre-printed shipped on board wording (ICC Opinions R 644 and R 755)",
+  ],
+  [
+    /^el documento recibe la carga en (.+) y la embarca en (.+), y la anotación dice (.+), que nombra el puerto de carga; no se leyó el buque del documento: verificar que la anotación lo nombre \(Opiniones R 644 y R 755 de la ICC\)$/g,
+    "the document shows receipt of the goods at $1 and loading at $2, and the notation reads $3, which names the port of loading; the vessel was not read on the document: check that the notation names it (ICC Opinions R 644 and R 755)",
+  ],
+  [
+    /^el documento recibe la carga en (.+) y la embarca en (.+), y la anotación dice (.+), que nombra el buque (.+) y el puerto de carga \(Opiniones R 644 y R 755 de la ICC\)$/g,
+    "the document shows receipt of the goods at $1 and loading at $2, and the notation reads $3, which names the vessel $4 and the port of loading (ICC Opinions R 644 and R 755)",
+  ],
+  [
+    /^el casillero de puerto de carga dice (.+) y el de lugar de recepción dice (.+), que es el lugar del crédito: en un documento multimodal el puerto de carga es el del tramo oceánico \(Opinión R 638 \/ TA 629 de la ICC\)$/g,
+    "the port of loading box reads $1 and the place of receipt box reads $2, which is the place stated in the credit: on a multimodal transport document the port of loading is that of the ocean leg (ICC Opinion R 638 / TA 629)",
+  ],
+  [
+    /^el casillero de puerto de carga dice (.+) y el de lugar de recepción dice (.+): ninguno de los dos es el lugar que indica el crédito$/g,
+    "the port of loading box reads $1 and the place of receipt box reads $2: neither is the place stated in the credit",
+  ],
+  [
+    /^el casillero de puerto de carga dice (.+) y el de lugar de recepción dice (.+?) — /g,
+    "the port of loading box reads $1 and the place of receipt box reads $2 — ",
+  ],
   /* TA 756: el calificativo que cambia la categoría de la mercadería */
   [/^la factura llama a la mercadería /g, "the invoice calls the goods "],
   [
@@ -2026,8 +2068,8 @@ const REEMPLAZOS: [RegExp, string][] = [
   ],
   /* R 638 / TA 629: el lugar de carga de un multimodal */
   [
-    /\bes un documento multimodal, así que ese casillero es el puerto del tramo oceánico y el lugar que nombra el crédito puede estar en el casillero de lugar de recepción, que el motor no lee: la Opinión R 638 \/ TA 629 declara inválido el rechazo por esto\. Verificar en el papel el lugar de recepción\b/g,
-    "this is a multimodal transport document, so that box shows the port of loading of the ocean leg and the place named in the credit may appear in the place of receipt box, which the engine does not read: ICC Opinion R 638 / TA 629 holds a refusal on this ground to be invalid. Check the place of receipt on the document itself",
+    /\bes un documento multimodal, así que ese casillero es el puerto del tramo oceánico y el lugar que nombra el crédito puede estar en el casillero de lugar de recepción, que no se leyó en este papel: la Opinión R 638 \/ TA 629 declara inválido el rechazo por esto\. Verificar en el papel el lugar de recepción\b/g,
+    "this is a multimodal transport document, so that box shows the port of loading of the ocean leg and the place named in the credit may appear in the place of receipt box, which was not read on this document: ICC Opinion R 638 / TA 629 holds a refusal on this ground to be invalid. Check the place of receipt on the document itself",
   ],
   /* y el espejo del destino, que trajo la Opinión R 355 */
   [

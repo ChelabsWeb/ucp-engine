@@ -207,6 +207,16 @@ export interface CamposDoc {
    * un solo buque, y para ese papel no decir nada era lo correcto. Lo lee `ucp-20a-ii-buque`.
    */
   preAcarreo?: CampoDoc; // "FEEDER STAR V.12" / "TRUCK"
+  /**
+   * La casilla «Place of receipt»: dónde el transportista tomó la carga, que puede no ser el puerto.
+   *
+   * Es el campo que decide las Opiniones R 644 y R 755: con un lugar de recepción **distinto** del puerto
+   * de carga, la leyenda preimpresa «shipped on board» no dice sobre qué se cargó, y hace falta una
+   * anotación fechada con el buque y el puerto; con el mismo lugar («Hong Kong CY» y «Hong Kong») la
+   * anotación solo necesita fecha. Y en un multimodal es donde aparece el lugar que el crédito nombra
+   * (R 638). Lo leen `ucp-20a-ii-recepcion` y `ucp-19a-iii-carga`.
+   */
+  lugarRecepcion?: CampoDoc; // "ICD BANGALORE" / "HONG KONG CY"
   charterParty?: CampoDoc; // indicación de estar sujeto a contrato de fletamento
   onDeck?: CampoDoc; // "SHIPPED ON DECK" / "may be carried on deck"
   /**
@@ -869,6 +879,7 @@ export const SCHEMA_DOC = {
     onBoard: campoSchema,
     buque: campoSchema,
     preAcarreo: campoSchema,
+    lugarRecepcion: campoSchema,
     charterParty: campoSchema,
     onDeck: campoSchema,
     endoso: campoSchema,
@@ -979,6 +990,8 @@ export const PROMPT_DOC =
   "buque = el nombre del barco y su viaje, como figura ('MSC AMALFI V.247W'). " +
   "preAcarreo = lo que dice el casillero 'PRE-CARRIAGE BY' de un conocimiento, tal cual: otro buque o un medio ('TRUCK', 'RAIL'); " +
   "vacío si el casillero está en blanco o no existe, y nunca el buque oceánico. " +
+  "lugarRecepcion = lo que dice el casillero 'PLACE OF RECEIPT' (o 'PLACE OF TAKING IN CHARGE') de un documento de transporte, tal cual; " +
+  "vacío si el casillero está en blanco o no existe, y nunca el puerto de carga copiado de su propio casillero. " +
   "charterParty = la mención de fletamento si existe ('CHARTER PARTY', 'FREIGHT PAYABLE AS PER CHARTER PARTY'), vacío si no aparece. " +
   "precioUnitario = en una factura, el precio por unidad con su unidad ('USD 950,00 PER MT'): es lo que " +
   "permite recalcular la cantidad cuando el total y la cantidad no cierran. " +
@@ -2595,6 +2608,14 @@ export const CAMPOS_POR_TIPO: Record<TipoDocExterno, (keyof CamposDoc)[]> = {
      * nadie: veintinueve campos son dos tandas, igual que veintiocho.
      */
     "preAcarreo",
+    /*
+     * El trigésimo (2-dic-2026): la casilla **«Place of receipt»**, que es lo que las Opiniones R 644 y
+     * R 755 deciden —*«if the bill of lading evidences an inland place of receipt, the bill of lading will
+     * require a dated on board notation bearing the name of the vessel and port of loading stated in the
+     * credit»*— y donde un multimodal muestra el lugar que el crédito nombra (R 638). Treinta campos son
+     * dos tandas de quince: el costo de lectura no cambia.
+     */
+    "lugarRecepcion",
   ],
   LC: [
     "exportador",
