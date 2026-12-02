@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { revisarCredito } from "./emision";
 import { revisarEnmienda } from "./enmienda-vigencia";
 import { parseMT700, SWIFT_CSU2025099 } from "./index";
+import { textoEnIngles } from "./ingles";
 
 /**
  * La revisión de un crédito antes de emitirlo.
@@ -1018,6 +1019,83 @@ describe("el término de entrega de puerto con un documento multimodal (Opinión
     expect(
       revisarCredito(parseMT700(SWIFT_CSU2025099)!).filter((o) => o.id === "emision-termino-de-puerto-multimodal"),
     ).toEqual([]);
+  });
+});
+
+/**
+ * El conocimiento marítimo pedido hacia un «lugar de destino final» (Opinión R 355)
+ *
+ * El panel dice del crédito de esa consulta que *«as issued, was unworkable if the beneficiary had
+ * presented a marine (port-to-port) bill of lading»*: pedía un marítimo hacia un destino tierra adentro. El
+ * motor no sabe geografía, así que mira lo que el crédito sí dice: **en qué campo nombró el destino**. Un
+ * marítimo con el destino en el 44B y sin 44F es o el campo equivocado o el crédito de R 355.
+ */
+describe("el conocimiento marítimo pedido hacia un lugar de destino final (Opinión R 355)", () => {
+  const con = (destino: string, doc: string) => {
+    const swift = SWIFT_CSU2025099.replace(/ {5}44F: Port of Discharge\/Airport of Dest\n[^\n]*\n/, destino).replace(
+      /( {5}46A: Documents Required\n)[\s\S]*?(\n {5}47A:)/,
+      `$1          1. ${doc}$2`,
+    );
+    return revisarCredito(parseMT700(swift)!).filter((o) => o.id === "emision-maritimo-a-destino-final");
+  };
+  const EN_EL_44B = "     44B: Place of Final Destination\n          EAST LONDON, SOUTH AFRICA\n";
+  const EN_EL_44F = "     44F: Port of Discharge/Airport of Dest\n          PORT ELIZABETH, SOUTH AFRICA\n";
+  const MARITIMO = "FULL SET OF (3/3) ORIGINAL MARINE BILLS OF LADING MARKED FREIGHT PREPAID";
+
+  it("sale como AVISO, con el lugar, la línea del 46A y la cita de la Opinión", () => {
+    const [r] = con(EN_EL_44B, MARITIMO);
+    expect(r?.gravedad).toBe("AVISO");
+    expect(r?.donde).toContain("EAST LONDON, SOUTH AFRICA");
+    expect(r?.donde).toContain("MARINE BILLS OF LADING");
+    expect(r?.sugerencia).toContain("R 355");
+    expect(r?.sugerencia).toContain("unworkable");
+    expect(r?.sugerencia).not.toContain("única alternativa");
+  });
+
+  it.each(["CLEAN ON BOARD OCEAN BILLS OF LADING", "PORT-TO-PORT BILL OF LADING", "FULL SET MARINE B/L"])(
+    "y vale para las formas de nombrar un marítimo: %s",
+    (doc) => {
+      expect(con(EN_EL_44B, doc)).toHaveLength(1);
+    },
+  );
+
+  it("la alternativa del multimodal en la misma línea no lo apaga, y el aviso lo dice: es el crédito de la Opinión", () => {
+    const [r] = con(
+      EN_EL_44B,
+      "FULL SET OF (3/3) ORIGINAL MARINE BILLS OF LADING FOR TRANSPORTATION TO EAST LONDON, MULTIMODAL BILL OF LADING ALSO ACCEPTABLE",
+    );
+    expect(r?.sugerencia).toContain("única alternativa que puede cumplir");
+  });
+
+  /* Los frenos. */
+  it("con el puerto de descarga en el 44F no se marca, aunque el 44B también esté: el marítimo tiene su puerto", () => {
+    expect(con(EN_EL_44F, MARITIMO)).toEqual([]);
+    expect(con(EN_EL_44F + EN_EL_44B, MARITIMO)).toEqual([]);
+  });
+
+  it("un multimodal hacia un lugar de destino final no se marca: es el documento que corresponde", () => {
+    expect(con(EN_EL_44B, "MULTIMODAL TRANSPORT DOCUMENT IN FULL SET")).toEqual([]);
+  });
+
+  it("y «bill of lading» a secas tampoco: es el término que un crédito abre después a un combinado (Opinión R 461)", () => {
+    expect(con(EN_EL_44B, "CLEAN ON BOARD BILL OF LADING DRAWN TO ORDER AND BLANK ENDORSED")).toEqual([]);
+  });
+
+  it("y el crédito real del expediente no gana ninguna observación", () => {
+    expect(
+      revisarCredito(parseMT700(SWIFT_CSU2025099)!).filter((o) => o.id === "emision-maritimo-a-destino-final"),
+    ).toEqual([]);
+  });
+
+  it("sale entero en inglés, con el lugar y la línea del crédito intactos", () => {
+    const [r] = con(
+      EN_EL_44B,
+      "FULL SET OF ORIGINAL MARINE BILLS OF LADING, MULTIMODAL BILL OF LADING ALSO ACCEPTABLE",
+    );
+    const todo = [r!.que, r!.donde, r!.sugerencia].map(textoEnIngles).join(" | ");
+    expect(todo).toBe(
+      'The credit calls for a marine bill of lading and names the destination as a place of final destination (44B), not as a port of discharge (44F) | field 44B states "EAST LONDON, SOUTH AFRICA" and field 46A calls for "FULL SET OF ORIGINAL MARINE BILLS OF LADING, MULTIMODAL…" | state "EAST LONDON, SOUTH AFRICA" in field 44F if it is a port, and if it is an inland place call for a multimodal transport document: ICC Opinion R 355 says of such a credit that «the credit, as issued, was unworkable if the beneficiary had presented a marine (port-to-port) bill of lading. The request for shipment to an inland destination could only be achieved by the use of a multimodal transport document» — this field 46A also allows a multimodal transport document: if the destination is inland, it is the only alternative that can comply',
+    );
   });
 });
 

@@ -1201,6 +1201,61 @@ export function revisarCredito(p: LcSwift): Observacion[] {
   }
 
   /*
+   * ── El conocimiento marítimo pedido hacia un «lugar de destino final» ──
+   *
+   * La Opinión **R 355** trae un crédito que pedía *«marine B/L […] for transportation to East London
+   * (inland)»* y admitía también el multimodal. El panel resuelve la consulta —no hay discrepancia— y
+   * antes dice lo que le toca al que lo redactó:
+   *
+   * > **The credit, as issued, was unworkable if the beneficiary had presented a marine (port-to-port)
+   * > bill of lading. The request for shipment to an inland destination could only be achieved by the use
+   * > of a multimodal transport document.**
+   *
+   * **El motor no sabe geografía y no la va a aprender para esto**: «East London» no dice si es un puerto.
+   * Lo que sí dice el crédito es **en qué campo puso el destino**. El MT700 tiene dos: el 44F, «Port of
+   * Discharge», y el 44B, «Place of Final Destination / Place of Delivery». Un crédito que pide un
+   * conocimiento marítimo —port-to-port, artículo 20— y nombra su destino en el 44B **sin** un 44F está
+   * en una de dos situaciones, y las dos se arreglan en la redacción:
+   *
+   * - el lugar es un puerto, y entonces está en el campo equivocado: sobre un marítimo lo que el crédito
+   *   nombra tiene que aparecer como **puerto de descarga** (Opinión R 348), y con el 44B el que examina
+   *   no sabe en qué casillero buscarlo;
+   * - el lugar es tierra adentro, y entonces es el crédito de R 355: un marítimo no puede cumplirlo.
+   *
+   * **Va en AVISO y no más arriba**, porque el motor no sabe cuál de las dos es. Y **la alternativa del
+   * multimodal en la misma línea no lo apaga**: el crédito de la Opinión la tenía y el panel lo llamó
+   * inoperable igual para la alternativa marítima — el aviso lo dice.
+   *
+   * Lo que se busca es que el 46A **nombre** un marítimo («marine», «ocean», «port-to-port»). «Bill of
+   * lading» a secas no alcanza: es el término que un crédito abre después a un combinado (Opinión R 461),
+   * y marcarlo sería gritar sobre cada crédito que usa los campos viejos.
+   *
+   * Medido antes de escribirla: de los 237 créditos del banco de pruebas, 18 nombran el destino en el
+   * 44B sin 44F, y solo **dos** piden ahí un conocimiento marítimo — el de R 355 y el del laudo
+   * DOCDEX 290 («OCEAN BILLS OF LADING» con 44A Busan y 44B Qingdao: el campo equivocado).
+   */
+  const PIDE_MARITIMO = /\b(?:MARINE|OCEAN|PORT[\s-]TO[\s-]PORT)\s+(?:BILLS?\s+OF\s+LADING|B\/?L)\b/i;
+  const lineaMaritima = (p.lc.documentosExigidos ?? []).find((d) => PIDE_MARITIMO.test(d));
+  const destinoFinal = p.extra.lugarDestinoFinal;
+  if (lineaMaritima && destinoFinal && !p.extra.puertoDescarga) {
+    const admiteMultimodal = PIDE_MULTIMODAL.test(lineaMaritima);
+    out11.push(
+      obs(
+        "emision-maritimo-a-destino-final",
+        "AVISO",
+        "44B / 46A · Opinión R 355",
+        "El crédito pide un conocimiento marítimo y nombra el destino como lugar de destino final (44B), no como puerto de descarga (44F)",
+        `44B dice "${corto(destinoFinal, 60)}" y el 46A pide "${corto(lineaMaritima, 60)}"`,
+        `escribir "${corto(destinoFinal, 60)}" en el 44F si es un puerto, y si es un lugar tierra adentro pedir un documento multimodal: la Opinión R 355 dice de un crédito así que «the credit, as issued, was unworkable if the beneficiary had presented a marine (port-to-port) bill of lading. The request for shipment to an inland destination could only be achieved by the use of a multimodal transport document»${
+          admiteMultimodal
+            ? " — este 46A admite también el multimodal: si el destino es interior, es la única alternativa que puede cumplir"
+            : ""
+        }`,
+      ),
+    );
+  }
+
+  /*
    * ── La política interna que el crédito se reserva aplicar «a su sola discreción» ──
    *
    * Hay créditos que escriben una cláusula como ésta en sus condiciones adicionales:
