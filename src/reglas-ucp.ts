@@ -2983,74 +2983,119 @@ function reglasSeguro(
       );
     return m?.[1] ? fechaEnTexto(m[1]) : null;
   })();
-  out.push(
-    a && b
-      ? a <= b
-        ? regla(
-            "ucp-28e",
-            "UCP 600 28e",
-            "El seguro no está fechado después del embarque",
-            "OK",
-            `seguro ${fSeg} · embarque ${fEmb}`,
-          )
-        : inicioDeCobertura
-          ? /*
-             * El papel dice desde cuándo cubre, así que se dictamina en los dos sentidos.
-             *
-             * Si esa fecha no es posterior al embarque, el inciso lo admite; si lo es, la excepción no
-             * aplica y el documento es discrepante — y la evidencia cita **la fecha que se leyó**, para
-             * que la persona pueda desarmarlo si el motor eligió mal la frase.
-             */
-            regla(
+  /*
+   * **Y la fecha de la contrafirma, cuando el papel no trae ninguna otra (Opinión R 767 / TA 732).**
+   *
+   * Una póliza con la leyenda preimpresa «Not valid unless countersigned by the insured or the insurance
+   * company» y, debajo, «Countersigned at … Date: 13/10/2009». Sin fecha de emisión ni de vigencia; el
+   * embarque es del mismo día. La Banking Commission:
+   *
+   * > The reference to "date" in sub-article 28 (e) … is **not confined merely to the issuance date** of a
+   * > document, but can also include a date upon which a document becomes effective or valid. **The date of
+   * > the countersignature is the date that the insurance becomes valid (or effective)** …
+   * >
+   * > **Absent any other date stated to be an issuance date or effective date of insurance, the
+   * > countersignature date serves as evidence of the effective date of the insurance coverage. The
+   * > document is compliant.**
+   *
+   * El motor contestaba «no se leyó la fecha del seguro», que es mandar a buscar una fecha que el papel no
+   * tiene y no hace falta que tenga. Ahora, **sin fecha de emisión y sin una frase de inicio de cobertura**
+   * —que es la condición con la que la Opinión abre—, la fecha que sigue a «countersigned» es la que se
+   * compara contra el embarque.
+   *
+   * **Posterior al embarque va a verificar y no rechaza**, y el motivo es del dato: «sin otra fecha» es
+   * algo que el motor no sabe distinguir de «la fecha de emisión no se leyó». Con la contrafirma no
+   * posterior al embarque las dos lecturas cumplen; con la contrafirma posterior, una rechaza y la otra
+   * no, así que lo decide quien tiene el papel.
+   */
+  const contrafirma = (() => {
+    for (const m of textoDeVigencia.matchAll(/counter-?\s?sign\w*|contrafirma\w*/gi)) {
+      const f = fechaEnTexto(textoDeVigencia.slice(m.index + m[0].length, m.index + m[0].length + 60));
+      if (f) return f;
+    }
+    return null;
+  })();
+  if (!a && b && contrafirma && !inicioDeCobertura) {
+    out.push(
+      regla(
+        "ucp-28e",
+        "UCP 600 28e",
+        "El seguro no está fechado después del embarque",
+        contrafirma <= b ? "OK" : "ATENCION",
+        contrafirma <= b
+          ? `el documento no trae fecha de emisión y está contrafirmado el ${fmtFecha(contrafirma)} · embarque ${fEmb} — a falta de otra fecha, la de la contrafirma es la de vigencia del seguro, y no es posterior al embarque (Opinión R 767 de la ICC)`
+          : `el documento no trae fecha de emisión y está contrafirmado el ${fmtFecha(contrafirma)} · embarque ${fEmb} — a falta de otra fecha, la de la contrafirma es la de vigencia del seguro (Opinión R 767 de la ICC), y es posterior al embarque: verificar a mano que el papel no traiga una fecha de emisión o de inicio de cobertura anterior`,
+      ),
+    );
+  } else
+    out.push(
+      a && b
+        ? a <= b
+          ? regla(
               "ucp-28e",
               "UCP 600 28e",
               "El seguro no está fechado después del embarque",
-              inicioDeCobertura <= b ? "OK" : "DISCREPANCIA",
-              `seguro ${fSeg} · embarque ${fEmb} — el documento declara la cobertura desde ${fmtFecha(inicioDeCobertura)}, que ${inicioDeCobertura <= b ? "no es posterior al embarque, y el artículo lo admite" : "es posterior al embarque, así que la excepción del inciso no aplica"} (Opinión TA 908rev)`,
+              "OK",
+              `seguro ${fSeg} · embarque ${fEmb}`,
             )
-          : mencionaCoberturaEfectiva
-            ? regla(
+          : inicioDeCobertura
+            ? /*
+               * El papel dice desde cuándo cubre, así que se dictamina en los dos sentidos.
+               *
+               * Si esa fecha no es posterior al embarque, el inciso lo admite; si lo es, la excepción no
+               * aplica y el documento es discrepante — y la evidencia cita **la fecha que se leyó**, para
+               * que la persona pueda desarmarlo si el motor eligió mal la frase.
+               */
+              regla(
                 "ucp-28e",
                 "UCP 600 28e",
                 "El seguro no está fechado después del embarque",
-                "ATENCION",
-                `seguro ${fSeg} · embarque ${fEmb} — el documento menciona una cobertura efectiva: si corre desde una fecha no posterior al embarque, el artículo lo admite; verificarlo a mano`,
+                inicioDeCobertura <= b ? "OK" : "DISCREPANCIA",
+                `seguro ${fSeg} · embarque ${fEmb} — el documento declara la cobertura desde ${fmtFecha(inicioDeCobertura)}, que ${inicioDeCobertura <= b ? "no es posterior al embarque, y el artículo lo admite" : "es posterior al embarque, así que la excepción del inciso no aplica"} (Opinión TA 908rev)`,
               )
-            : (() => {
-                /* El crédito puede admitirlo, y lo dice en el 47A: el 28 (e) es la regla por omisión. */
-                const admite = fraseQueAdmite(
-                  lc.condicionesAdicionales,
-                  /insurance[^.;]*\bdated\b[^.;]*\b(?:later|after|subsequent)\b/i,
-                );
-                return regla(
+            : mencionaCoberturaEfectiva
+              ? regla(
                   "ucp-28e",
                   "UCP 600 28e",
                   "El seguro no está fechado después del embarque",
-                  admite ? "OK" : "DISCREPANCIA",
-                  admite
-                    ? `seguro ${fSeg} · embarque ${fEmb} — el 47A admite el seguro fechado después: "${admite}"`
-                    : `seguro ${fSeg} · embarque ${fEmb}`,
-                );
-              })()
-      : /*
-         * Y cuando falta un dato, el aviso dice **cuál**.
-         *
-         * Decía siempre «no se leyó la fecha del seguro», y esta rama se alcanza también cuando el
-         * seguro **sí** trae su fecha y lo que no se pudo leer es la del embarque. Con eso el hallazgo
-         * mandaba a mirar un campo que estaba bien — es la misma forma que el `bl-notify` que rechazaba
-         * comparando contra una cadena vacía y lo delataba en su propia evidencia.
-         *
-         * Lo encontró el laudo DOCDEX 259, cuyo conocimiento está fechado «7 LUG. 2005» —julio en
-         * italiano, que el motor no lee— así que la fecha del embarque no se puede leer y la del seguro
-         * sí.
-         */
-        sinLeer(
-          "ucp-28e",
-          "UCP 600 28e",
-          "El seguro no está fechado después del embarque",
-          a ? "la fecha de embarque" : b ? "la fecha del seguro" : "ni la fecha del seguro ni la del embarque",
-        ),
-  );
+                  "ATENCION",
+                  `seguro ${fSeg} · embarque ${fEmb} — el documento menciona una cobertura efectiva: si corre desde una fecha no posterior al embarque, el artículo lo admite; verificarlo a mano`,
+                )
+              : (() => {
+                  /* El crédito puede admitirlo, y lo dice en el 47A: el 28 (e) es la regla por omisión. */
+                  const admite = fraseQueAdmite(
+                    lc.condicionesAdicionales,
+                    /insurance[^.;]*\bdated\b[^.;]*\b(?:later|after|subsequent)\b/i,
+                  );
+                  return regla(
+                    "ucp-28e",
+                    "UCP 600 28e",
+                    "El seguro no está fechado después del embarque",
+                    admite ? "OK" : "DISCREPANCIA",
+                    admite
+                      ? `seguro ${fSeg} · embarque ${fEmb} — el 47A admite el seguro fechado después: "${admite}"`
+                      : `seguro ${fSeg} · embarque ${fEmb}`,
+                  );
+                })()
+        : /*
+           * Y cuando falta un dato, el aviso dice **cuál**.
+           *
+           * Decía siempre «no se leyó la fecha del seguro», y esta rama se alcanza también cuando el
+           * seguro **sí** trae su fecha y lo que no se pudo leer es la del embarque. Con eso el hallazgo
+           * mandaba a mirar un campo que estaba bien — es la misma forma que el `bl-notify` que rechazaba
+           * comparando contra una cadena vacía y lo delataba en su propia evidencia.
+           *
+           * Lo encontró el laudo DOCDEX 259, cuyo conocimiento está fechado «7 LUG. 2005» —julio en
+           * italiano, que el motor no lee— así que la fecha del embarque no se puede leer y la del seguro
+           * sí.
+           */
+          sinLeer(
+            "ucp-28e",
+            "UCP 600 28e",
+            "El seguro no está fechado después del embarque",
+            a ? "la fecha de embarque" : b ? "la fecha del seguro" : "ni la fecha del seguro ni la del embarque",
+          ),
+    );
 
   // 28f-i: el importe asegurado va en la misma moneda que el crédito
   const monedaSeg = val(seg, "monedaAsegurada") ?? val(seg, "moneda");
