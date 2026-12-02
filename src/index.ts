@@ -114,6 +114,7 @@ export { BL_REAL_CSU2025099, DOCUMENTOS_CSU2025099, SWIFT_CSU2025099, SWIFT_TRAN
 export {
   cifrasEnIngles,
   desvioEnIngles,
+  fuenteEnIngles,
   manualEnIngles,
   observacionEnIngles,
   quedaEspanol,

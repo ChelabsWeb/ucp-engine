@@ -194,6 +194,19 @@ const REEMPLAZOS: [RegExp, string][] = [
   [/^Seguro en la moneda del crédito/g, "Insurance in the currency of the credit"],
   [/^asegurado /g, "insured "],
   [/ · mínimo exigible /g, " · minimum required "],
+  /*
+   * Tres evidencias que salían a medias —«invoice en USD», «(110 % de 100,000)», «the credit pide 1200
+   * KGS»— y que ningún control veía: «en», «de» y «pide» no están en `quedaEspanol` porque sueltas son
+   * también inglés o nombres. Las encontró la recorrida de pantalla del registro guardado (2-dic-2026) y
+   * una pasada del corpus con un filtro más ancho.
+   */
+  [/^(?:factura|invoice) en (\S+)$/g, "invoice in $1"],
+  [/^(?:seguro|insurance) en (\S+)$/g, "insurance in $1"],
+  [/ \((\d+) % de ([\d.,]+)\)$/g, " ($1 % of $2)"],
+  [
+    /^(?:el crédito|the credit) pide (\S+ \S+) (?=y la factura no declara|and the invoice states no total)/g,
+    "the credit calls for $1 ",
+  ],
   [/^cubre de /g, "it covers from "],
   [/ · el crédito pide de /g, " · the credit calls for cover from "],
   [/^seguro (.+) · embarque /g, "insurance $1 · shipment "],
@@ -2803,6 +2816,8 @@ const REEMPLAZOS: [RegExp, string][] = [
 
   // ── plantillas de evidencia ──
   [/^Analizado\b/g, "Examined"],
+  /* «Presentado (FUMIGATION CERTIFICATE.) · …»: el documento del 46A que está en el paquete y no tiene extracción propia. */
+  [/^Presentado \(/g, "Presented ("],
   [/^No está en el paquete\b/g, "Not in the set"],
   [/\bsin cantidad indicada\b/g, "no number of copies stated"],
   /*
@@ -2927,6 +2942,15 @@ const REEMPLAZOS: [RegExp, string][] = [
     "$1 was entered as the date of shipment → limit $2, and the on board notation on the bill of lading reads $3 → limit $4: counted from the notation the presentation is out of time, and counted from the date entered it is in time. The date of the on board notation is the date of shipment even where the document bears a different date of issuance (UCP 600 20 (a) (ii); ICC Opinions R 572 and R 832). Check which one applies",
   ],
   [/^BL (\S+) → límite /g, "B/L $1 → limit "],
+  /*
+   * **«· presentada 2/12/2026», que quedaba en castellano en la evidencia del plazo.** Las cuatro variantes con
+   * fecha de recibida —la corriente, la del 48 hasta el vencimiento, la de Fortis y la del límite corrido—
+   * terminan igual, y es la regla que más se ve: sale en todo examen de una presentación ya recibida. No lo
+   * agarraba ningún control porque `quedaEspanol` no tenía la palabra. Lo encontró la recorrida de pantalla
+   * del examen con documentos (2-dic-2026).
+   */
+  [/ · presentada (?=\d)/g, " · presented "],
+  [/^BL (\S+) → (el campo 48 fija|field 48 stipulates) /g, "B/L $1 → $2 "],
 
   // ── los avisos de cómo se leyó una cifra (numeros.ts) ──
   // Sin ancla, porque el aviso llega con el documento adelante («INVOICE: Cantidad …»), y por
@@ -3090,9 +3114,21 @@ export function textoEnIngles(texto: string): string {
   return out.replace(/\u0000(\d+)\u0000/g, (_, i) => citas[Number(i)] ?? "");
 }
 
-/** Un hallazgo entero en inglés. La fuente y el estado no se traducen: son claves. */
+/**
+ * Un hallazgo entero en inglés. El estado no se traduce: es una clave.
+ *
+ * La fuente sí, desde el 2-dic-2026: casi siempre es una cita —«UCP 600 14d», «46A+3»— y sale intacta,
+ * pero las que nombran una Opinión, un laudo o dos artículos con « y » quedaban en castellano en el
+ * registro guardado y en el checking list, que muestran lo que esta función devuelve. El prefijo por el
+ * que el checking list agrupa —«46A», «UCP 600», «ISBP»— no cambia.
+ */
 export function reglaEnIngles(r: ReglaPresentacion): ReglaPresentacion {
-  return { ...r, regla: textoEnIngles(r.regla), evidencia: textoEnIngles(r.evidencia ?? "") };
+  return {
+    ...r,
+    fuente: fuenteEnIngles(r.fuente),
+    regla: textoEnIngles(r.regla),
+    evidencia: textoEnIngles(r.evidencia ?? ""),
+  };
 }
 
 /** Un desvío contra el contrato, en inglés: el campo, los valores y la consecuencia. */
@@ -3106,7 +3142,7 @@ export function desvioEnIngles(d: DiferenciaContrato): DiferenciaContrato {
 }
 
 export function manualEnIngles(m: VerificacionManual): VerificacionManual {
-  return { ...m, fuente: textoEnIngles(m.fuente), que: textoEnIngles(m.que), porQue: textoEnIngles(m.porQue) };
+  return { ...m, fuente: fuenteEnIngles(m.fuente), que: textoEnIngles(m.que), porQue: textoEnIngles(m.porQue) };
 }
 
 /**
@@ -3116,11 +3152,23 @@ export function manualEnIngles(m: VerificacionManual): VerificacionManual {
  * no va al diccionario: ahí un «Opinión» o un « y » sueltos tocarían frases que tienen su propia entrada.
  * Acá se traducen las cinco formas que la revisión usa y nada más.
  */
-function fuenteDeEmisionEnIngles(fuente: string): string {
-  return fuente
+/**
+ * La fuente de un hallazgo, en inglés.
+ *
+ * Las fuentes no pasaban por ningún lado: la mesa les aplicaba `textoEnIngles`, que traduce frases
+ * enteras y no tiene «Opinión», «Laudo DOCDEX» ni «consideración preliminar» sueltas —sueltas tocarían
+ * frases que tienen su entrada—, así que «ISBP 821, consideración preliminar viii · Laudo DOCDEX 329» y
+ * «46A · Opinión R 531» salían tal cual en la mesa en inglés. Lo encontró la recorrida de pantalla de un
+ * examen con documentos (2-dic-2026). Es la misma función que ya usaban los avisos de emisión, ahora
+ * pública y con el diccionario general por delante.
+ */
+export function fuenteEnIngles(fuente: string): string {
+  return textoEnIngles(fuente)
+    .replace(/\blaudos DOCDEX\b/gi, "DOCDEX Decisions")
     .replace(/\blaudo DOCDEX (\d+)/gi, "DOCDEX Decision $1")
     .replace(/\bOpiniones ICC\b/g, "ICC Opinions")
     .replace(/\bOpinión ICC\b/g, "ICC Opinion")
+    .replace(/\bOpiniones\b/g, "ICC Opinions")
     .replace(/\bOpinión\b/g, "ICC Opinion")
     .replace(/\bconsideración preliminar\b/g, "preliminary consideration")
     .replace(/\(hoy ([A-Z]\d+)\)/g, "(now $1)")
@@ -3141,7 +3189,7 @@ export function observacionEnIngles<O extends { que: string; donde: string; fuen
     ...o,
     que: que.charAt(0).toUpperCase() + que.slice(1),
     donde: textoEnIngles(o.donde),
-    fuente: fuenteDeEmisionEnIngles(o.fuente),
+    fuente: fuenteEnIngles(o.fuente),
     sugerencia: textoEnIngles(o.sugerencia),
   };
 }
@@ -3156,7 +3204,7 @@ export function observacionEnIngles<O extends { que: string; donde: string; fuen
 const SOLO_ESPANOL =
   // «no» queda afuera a propósito: en inglés significa lo mismo y aparece en «no number stated».
   // Lo mismo «la», que es una nota musical, y «sin», que es una palabra inglesa.
-  /\b(el|los|las|una|del|al|que|se|con|por|para|desde|hasta|está|estan|están|dice|debe|hay|más|pero|como|cuando|donde|según|entre|cada|todo|toda|todos|todas|esto|esta|este|esa|ese|sus|día|días|fecha|número|cantidad|paquete|originales|copias|copia|ejemplares|alcanza|factura|crédito|banco|documento|documentos|mercadería|embarque|presentación|beneficiario|ordenante|emisor|emitida|emitido|verificar|leyó|firmado|sellado|contar|nombra|girados|tope)\b/i;
+  /\b(el|los|las|una|del|al|que|se|con|por|para|desde|hasta|está|estan|están|dice|debe|hay|más|pero|como|cuando|donde|según|entre|cada|todo|toda|todos|todas|esto|esta|este|esa|ese|sus|día|días|fecha|número|cantidad|paquete|originales|copias|copia|ejemplares|alcanza|factura|crédito|banco|documento|documentos|mercadería|embarque|presentación|presentada|presentadas|presentado|presentados|beneficiario|ordenante|emisor|emitida|emitido|verificar|leyó|firmado|sellado|contar|nombra|girados|tope)\b/i;
 
 /**
  * Los meses en español, pero solo dentro de una fecha.
