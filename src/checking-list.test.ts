@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { avisoDeRechazo, checkingList, motivoDeRechazo, plazoDeAviso } from "./checking-list";
+import {
+  avisoDeRechazo,
+  checkingList,
+  motivoDeRechazo,
+  motivosDeRechazo,
+  plazoDeAviso,
+  reglasInvocables,
+} from "./checking-list";
 import type { ResultadoExamen } from "./examen";
 import { quedaEspanol } from "./ingles";
 import { mt734 } from "./mt734";
@@ -327,9 +334,9 @@ describe("el motivo de rechazo dice la discrepancia, no la exigencia", () => {
   it("el cruce entre documentos ya dice el hecho en el título, y va tal cual", () => {
     const titulo =
       'Package type: commercial invoice says "BAGS", packing list says "Bags", bill of lading says "CARTONS"';
-    expect(motivoDeRechazo(r("x-tipoBulto", titulo, "Los documentos del mismo embarque no deben contradecirse"))).toBe(
-      `Conflicting data: ${titulo}`,
-    );
+    expect(
+      motivoDeRechazo(r("cruce-tipo-de-bulto", titulo, "Los documentos del mismo embarque no deben contradecirse")),
+    ).toBe(`Conflicting data: ${titulo}`);
   });
 
   it("el resto: «Not complied with» delante de la exigencia, y lo que el documento dice si es breve", () => {
@@ -350,6 +357,114 @@ describe("el motivo de rechazo dice la discrepancia, no la exigencia", () => {
     ).toBe("Not complied with: Bill of lading marked FREIGHT PREPAID");
   });
 
+  /*
+   * Lo que encontró sondear los 243 casos del banco de pruebas con `motivoDeRechazo` (3-dic-2026): cuatro
+   * formas que salían mal y que ningún test miraba, porque los tests se habían escrito con cuatro reglas.
+   */
+  it("el cruce se reconoce por su id: un título con «states» no es un conflicto entre documentos", () => {
+    const m = motivoDeRechazo(
+      r(
+        "cert-origen-ORIGEN-1",
+        "CERTIFICATE OF AUSTRALIAN ORIGIN OF…: indica origen AUSTRALIAN",
+        "quien examinó indicó que el documento no indica el origen",
+        "DISCREPANCIA",
+        "46A",
+      ),
+    );
+    expect(m).not.toMatch(/^Conflicting data/);
+    expect(m).toMatch(/^Not complied with: CERTIFICATE OF AUSTRALIAN ORIGIN/);
+  });
+
+  it("una raya dentro de una cita es del papel: no corta los hechos por la mitad", () => {
+    const m = motivoDeRechazo(
+      r(
+        "ucp-28a-coaseguro",
+        "Bill of lading marked FREIGHT PREPAID",
+        'says "ABC LTD — SIGNED BY ABC" — the signature does not state on whose behalf it is given',
+      ),
+    );
+    expect(m).toBe('Not complied with: Bill of lading marked FREIGHT PREPAID - says "ABC LTD — SIGNED BY ABC"');
+  });
+
+  it("una palabra suelta antes de la raya no es un hecho, y el motivo va sin ella", () => {
+    const m = motivoDeRechazo(
+      r(
+        "46A+1-ejemplares",
+        "Bill of lading marked FREIGHT PREPAID",
+        "presented — originals: 3, copies: 1 · required — originals: 3, copies: 3",
+        "DISCREPANCIA",
+        "46A+1",
+      ),
+    );
+    expect(m).toBe("Number of originals and copies not as required");
+    expect(m).not.toMatch(/- presented$/);
+  });
+
+  it.each([
+    ["giro-parciales", "Partial drawing not allowed"],
+    ["ucp-18a-i", "Invoice not issued by the beneficiary"],
+    ["fac-emisor", "Invoice not issued by the beneficiary"],
+    ["ucp-18a-ii", "Invoice not made out in the name of the applicant"],
+    ["ucp-18a-iii", "Invoice not in the currency of the credit"],
+    ["ucp-18c", "Description of goods not as per credit"],
+    ["ucp-18c-incoterm", "Trade term not as per credit"],
+    ["ucp-firma-transporte", "Transport document not signed as required"],
+    ["ucp-20a-iv", "Full set of originals not presented"],
+    ["ucp-20a-vi", "Transport document subject to a charter party"],
+    ["ucp-23a-iii", "Air transport document without a date of issuance"],
+    ["ucp-26a", "Goods loaded on deck"],
+    ["ucp-27", "Transport document not clean"],
+    ["ucp-28e", "Insurance document dated later than the date of shipment"],
+    ["ucp-28f-i", "Insurance not in the currency of the credit"],
+    ["ucp-28f-ii", "Insufficient insurance cover"],
+  ])("%s lleva el nombre que un banco le da: «%s»", (id, nombre) => {
+    expect(motivoDeRechazo(r(id, "Bill of lading marked FREIGHT PREPAID", ""))).toBe(nombre);
+    expect(motivoDeRechazo(r(id, "Bill of lading marked FREIGHT PREPAID", 'the document reads "X"'))).toBe(
+      `${nombre}: the document reads "X"`,
+    );
+  });
+
+  describe("el plazo vencido del 16 (d) es del banco, no una discrepancia de los documentos", () => {
+    const precluido = r(
+      "aviso-16d",
+      "El plazo para cursar el aviso venció: el banco quedó precluido de alegar discrepancias",
+      "pasaron 10 días hábiles del cierre del quinto: por el artículo 16 (f) hay que honrar",
+      "DISCREPANCIA",
+      "UCP 600 16d y 16f",
+    );
+    const flete = r("flete", "Bill of lading marked FREIGHT PREPAID", "the bill of lading reads FREIGHT COLLECT");
+
+    it("no se invoca ni se redacta como motivo", () => {
+      const examen = { reglas: [precluido, flete] };
+      expect(reglasInvocables(examen).map((x) => x.id)).toEqual(["flete"]);
+      expect(motivosDeRechazo(examen)).toEqual([
+        "Not complied with: Bill of lading marked FREIGHT PREPAID - the bill of lading reads FREIGHT COLLECT",
+      ]);
+    });
+
+    it("el aviso no la numera entre los motivos, y sigue diciendo que el plazo venció", () => {
+      const a = avisoDeRechazo(lc, { ...conDiscrepancias, reglas: [precluido, flete] } as unknown as ResultadoExamen, {
+        fechaPresentacion: dia(2025, 4, 10),
+        destino: "DEVUELVE",
+        hoy: dia(2025, 5, 14),
+      })!;
+      expect(a.discrepancias).toBe(1);
+      expect(a.texto).not.toMatch(/precluded from claiming discrepancies/);
+      expect(a.texto).toContain(" 1. Not complied with: Bill of lading marked FREIGHT PREPAID");
+      expect(a.fueraDePlazo).toBe(true);
+      expect(a.texto).toContain("WARNING — The time limit under UCP 600 art. 16(d) expired");
+    });
+
+    it("y sola no arma un aviso de rechazo: un juego conforme examinado tarde no tiene qué rechazar", () => {
+      const a = avisoDeRechazo(lc, { ...conDiscrepancias, reglas: [precluido] } as unknown as ResultadoExamen, {
+        fechaPresentacion: dia(2025, 4, 10),
+        destino: "DEVUELVE",
+        hoy: dia(2025, 5, 14),
+      });
+      expect(a).toBeNull();
+    });
+  });
+
   it("el aviso del artículo 16 numera el motivo y no el título de la regla", () => {
     const a = avisoDeRechazo(lc, conDiscrepancias, {
       fechaPresentacion: dia(2025, 4, 10),
@@ -366,7 +481,7 @@ describe("el motivo de rechazo dice la discrepancia, no la exigencia", () => {
       ...conDiscrepancias,
       reglas: [
         r(
-          "x-tipoBulto",
+          "cruce-tipo-de-bulto",
           'Package type: commercial invoice says "BAGS", bill of lading says "CARTONS"',
           "Los documentos del mismo embarque no deben contradecirse (UCP 600 art. 14(d)). Unificar el tipo de bulto antes de presentar.",
           "DISCREPANCIA",

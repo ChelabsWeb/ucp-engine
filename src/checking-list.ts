@@ -227,8 +227,9 @@ export interface AvisoRechazo {
  * - **las clásicas llevan el nombre que un banco les da** —presentación tardía, crédito vencido, embarque
  *   tardío, crédito excedido—, seguido de los hechos;
  * - **el documento que no está en el paquete**: «Not presented» y la línea del 46A;
- * - **el cruce entre documentos** ya dice el hecho en el título —«invoice says X, bill of lading says Y»— y
- *   va tal cual; su evidencia es un consejo al beneficiario y no va en un mensaje entre bancos;
+ * - **el cruce entre documentos** (id `cruce-…`) ya dice el hecho en el título —«invoice says X, bill of
+ *   lading says Y»— y va tal cual; su evidencia es un consejo al beneficiario y no va en un mensaje entre
+ *   bancos;
  * - **el resto**: «Not complied with» delante de la exigencia, y lo que el documento dice si es breve.
  *
  * Los hechos son la evidencia hasta la primera raya: lo que sigue es la explicación o la cita, que en la mesa
@@ -239,21 +240,93 @@ const MOTIVOS_CLASICOS: [RegExp, string][] = [
   [/^giro-vencimiento$/, "Presented after the expiry of the credit"],
   [/^ultimo-embarque$/, "Late shipment"],
   [/^(giro-saldo|fac-monto)$/, "Credit overdrawn"],
+  [/^giro-parciales$/, "Partial drawing not allowed"],
+  // la factura (art. 18)
+  [/^(ucp-18a-i|fac-emisor)$/, "Invoice not issued by the beneficiary"],
+  [/^ucp-18a-ii$/, "Invoice not made out in the name of the applicant"],
+  [/^ucp-18a-iii$/, "Invoice not in the currency of the credit"],
+  [/^ucp-18c$/, "Description of goods not as per credit"],
+  [/^ucp-18c-incoterm$/, "Trade term not as per credit"],
+  // el documento de transporte (arts. 19 a 27)
+  [/^ucp-firma-transporte$/, "Transport document not signed as required"],
+  [/^ucp-20a-iv$/, "Full set of originals not presented"],
+  [/^ucp-20a-vi$/, "Transport document subject to a charter party"],
+  [/^ucp-23a-iii$/, "Air transport document without a date of issuance"],
+  [/^ucp-26a$/, "Goods loaded on deck"],
+  [/^ucp-27$/, "Transport document not clean"],
+  // el seguro (art. 28)
+  [/^ucp-28e$/, "Insurance document dated later than the date of shipment"],
+  [/^ucp-28f-i$/, "Insurance not in the currency of the credit"],
+  [/^ucp-28f-ii$/, "Insufficient insurance cover"],
+  // los ejemplares del 46A
+  [/^46A\+\d+-ejemplares$/, "Number of originals and copies not as required"],
 ];
 
 /** Hasta dónde entran los hechos en el motivo: más largo que esto es una explicación, no un hecho. */
 const MAX_HECHOS = 160;
 
+/**
+ * Los hechos de una evidencia: lo que va antes de la primera raya.
+ *
+ * La raya separa el hecho de su explicación —«BL 08-nov → límite 30/11 · presentada 2/12 — el límite caía en
+ * un día cerrado…»—, y dos formas la rompían. Una raya **dentro de una cita** es del papel y no nuestra:
+ * «dice "ABC INSURANCE LTD — SIGNED BY ABC"» se cortaba en la mitad de la cita y el motivo salía con una
+ * comilla abierta. Y cuando la evidencia usa la raya como dos puntos —«presentado — originales: 3, copias:
+ * 1»— lo que queda antes es una palabra suelta, y «… - presented» al final de un motivo no dice nada. En los
+ * dos casos no hay hechos breves que rescatar, y el motivo va sin ellos.
+ */
+function hechosDe(evidencia: string): string {
+  let enCita = false;
+  let corte = evidencia.length;
+  for (let i = 0; i < evidencia.length; i++) {
+    if (evidencia[i] === '"') enCita = !enCita;
+    else if (!enCita && evidencia.startsWith(" — ", i)) {
+      corte = i;
+      break;
+    }
+  }
+  const hechos = evidencia.slice(0, corte).trim();
+  const esUnaPalabraSuelta = corte < evidencia.length && !/["\d]/.test(hechos) && hechos.split(/\s+/).length < 3;
+  return esUnaPalabraSuelta || hechos.length > MAX_HECHOS ? "" : hechos;
+}
+
+/**
+ * Las reglas que hablan del banco y no de los documentos.
+ *
+ * `aviso-16d` sale en DISCREPANCIA cuando el plazo para cursar el aviso ya venció: es lo que el examinador
+ * tiene que ver primero, y **no es una discrepancia de la presentación**. Entraba igual en la lista —el
+ * filtro era «todo lo que esté en DISCREPANCIA o en FALTA»—, así que el aviso de rechazo, el 77J del MT734,
+ * el del MT750 y las condiciones del MT752 salían con «N. The deadline to give notice has passed: the bank
+ * is precluded from claiming discrepancies», numerado entre los motivos y cursado a otro banco. El propio
+ * aviso ya dice en qué situación está, en su párrafo del plazo: ahí va, y no entre lo que se le reprocha al
+ * beneficiario. Y con el juego conforme y el examen corrido tarde, esa regla sola armaba un aviso de rechazo
+ * sin ninguna discrepancia de verdad.
+ */
+const REGLAS_DEL_BANCO = /^aviso-16d$/;
+
+/** Las reglas por las que se puede rechazar: las de los documentos que están en DISCREPANCIA o en FALTA. */
+export function reglasInvocables(r: Pick<ResultadoExamen, "reglas">): ReglaPresentacion[] {
+  return r.reglas.filter((x) => (x.estado === "DISCREPANCIA" || x.estado === "FALTA") && !REGLAS_DEL_BANCO.test(x.id));
+}
+
+/** Los motivos de rechazo de un examen, redactados: lo que va en el 77J y en las condiciones del MT752. */
+export function motivosDeRechazo(r: Pick<ResultadoExamen, "reglas">): string[] {
+  return reglasInvocables(r).map((x) => motivoDeRechazo(x));
+}
+
 export function motivoDeRechazo(regla: ReglaPresentacion, opciones: { conHechos?: boolean } = {}): string {
   const x = reglaEnIngles(regla);
-  const hechos = opciones.conHechos === false ? "" : ((x.evidencia ?? "").split(" — ")[0] ?? "").trim();
+  const hechos = opciones.conHechos === false ? "" : hechosDe(x.evidencia ?? "");
   if (regla.estado === "FALTA" && /^(Not in the set|No está en el paquete)\b/.test(x.evidencia ?? "")) {
     return `Not presented: ${x.regla}`;
   }
   const clasico = MOTIVOS_CLASICOS.find(([re]) => re.test(regla.id))?.[1];
   if (clasico) return hechos ? `${clasico}: ${hechos}` : clasico;
-  if (/: .*\b(says|states)\b/.test(x.regla)) return `Conflicting data: ${x.regla}`;
-  return `Not complied with: ${x.regla}${hechos && hechos.length <= MAX_HECHOS ? ` - ${hechos}` : ""}`;
+  /* El cruce se reconoce por su id y no por el verbo del título: «CERTIFICATE OF AUSTRALIAN ORIGIN…: states
+     origin AUSTRALIAN» es la exigencia de un solo certificado, y por traer «states» salía como «Conflicting
+     data» — un conflicto entre documentos que no existe. */
+  if (/^cruce-/.test(regla.id)) return `Conflicting data: ${x.regla}`;
+  return `Not complied with: ${x.regla}${hechos ? ` - ${hechos}` : ""}`;
 }
 
 /**
@@ -277,8 +350,7 @@ export function avisoDeRechazo(
     banco?: string | null;
   },
 ): AvisoRechazo | null {
-  const motivos = r.reglas
-    .filter((x) => x.estado === "DISCREPANCIA" || x.estado === "FALTA")
+  const motivos = reglasInvocables(r)
     // Cada discrepancia invocada va en inglés: el 16(c) exige que esté expresada, y una que el
     // destinatario no entiende no está expresada.
     .map((cruda) => ({ ...reglaEnIngles(cruda), cruda }));
