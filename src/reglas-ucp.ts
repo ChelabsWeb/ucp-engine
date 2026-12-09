@@ -569,17 +569,32 @@ function reglasFactura(lc: LcInfo, ctx: ContextoCredito, fac: DocAnalizado): Reg
    * de nombres y está declarado como decisión abierta: no es de esta regla ni se arregla acá.
    */
   const importador = val(fac, "importador");
+  /*
+   * **Hasta que quien examina lo afirma.** Con el comprador marcado «no figura en el papel» ya no es
+   * un campo sin cargar: es la persona diciendo que leyó la factura y no está emitida a nombre de
+   * nadie, que es el hecho del laudo DOCDEX 325 —el ordenante iba solo como notify party—. Sin la
+   * marca, el campo vacío sigue siendo una verificación pendiente. Lo leído manda sobre la marca.
+   */
+  const faltaElComprador = !importador && fac.campos.importador?.ausente === true;
   if (ctx.aplicante) {
     out.push(
-      importador
+      faltaElComprador
         ? regla(
             "ucp-18a-ii",
             "UCP 600 18a-ii",
             "Factura emitida a nombre del ordenante",
-            veredictoDeNombre(importador, ctx.aplicante, creditoExigeIngles(lc)),
-            `factura dice "${importador}" · el crédito nombra a "${ctx.aplicante}"`,
+            "DISCREPANCIA",
+            `quien examinó indicó que la factura no nombra a ningún comprador, y el crédito nombra a "${ctx.aplicante}": la factura tiene que estar emitida a nombre del ordenante (laudo DOCDEX 325)`,
           )
-        : sinLeer("ucp-18a-ii", "UCP 600 18a-ii", "Factura emitida a nombre del ordenante", "el comprador"),
+        : importador
+          ? regla(
+              "ucp-18a-ii",
+              "UCP 600 18a-ii",
+              "Factura emitida a nombre del ordenante",
+              veredictoDeNombre(importador, ctx.aplicante, creditoExigeIngles(lc)),
+              `factura dice "${importador}" · el crédito nombra a "${ctx.aplicante}"`,
+            )
+          : sinLeer("ucp-18a-ii", "UCP 600 18a-ii", "Factura emitida a nombre del ordenante", "el comprador"),
     );
   }
 
@@ -624,11 +639,19 @@ function reglasFactura(lc: LcInfo, ctx: ContextoCredito, fac: DocAnalizado): Reg
    */
   const inco45a = ctx.mercaderiaCompleta ?? ctx.mercaderia ?? "";
   const versionDelCredito = versionIncoterm(inco45a);
-  if (versionDelCredito) {
-    const enFactura = [val(fac, "incoterm"), val(fac, "mercaderia")].filter(Boolean).join(" ");
+  const enFactura = [val(fac, "incoterm"), val(fac, "mercaderia")].filter(Boolean).join(" ");
+  /* Y si la factura trae **el término**, que es lo que la TA 873rev decide y no es lo mismo. */
+  const terminoDeLaFactura = terminoDeEntrega(enFactura);
+  /*
+   * **El término marcado «no figura en el papel».** Quien examina afirma que la factura no trae
+   * ningún término de entrega: eso lo concluye `ucp-18c-incoterm`, más abajo, y acá no queda nada que
+   * decir —sin término no hay versión que cotejar, y dos líneas sobre el mismo hecho serían dos
+   * motivos de rechazo por una sola falta—. Lo leído manda: si la descripción trae un término, la
+   * marca no cuenta.
+   */
+  const faltaElTermino = !terminoDeLaFactura && !val(fac, "incoterm") && fac.campos.incoterm?.ausente === true;
+  if (versionDelCredito && !faltaElTermino) {
     const versionDeLaFactura = versionIncoterm(enFactura);
-    /* Y si la factura trae **el término**, que es lo que la TA 873rev decide y no es lo mismo. */
-    const terminoDeLaFactura = terminoDeEntrega(enFactura);
     const { evidencia } = cotejarIncotermISBP(inco45a, enFactura);
     out.push(
       !enFactura
@@ -707,8 +730,27 @@ function reglasFactura(lc: LcInfo, ctx: ContextoCredito, fac: DocAnalizado): Reg
    * prohíbe.
    */
   const delCreditoIncoterm = terminoDeEntrega(ctx.mercaderiaCompleta ?? ctx.mercaderia);
-  const deLaFactura = terminoDeEntrega([val(fac, "incoterm"), val(fac, "mercaderia")].filter(Boolean).join(" "));
-  if (delCreditoIncoterm && deLaFactura) {
+  const deLaFactura = terminoDeLaFactura;
+  /*
+   * **Y la omisión, cuando quien examina la afirma (Opinión TA 873rev).** El 45A decía «DAP [Place B]
+   * Incoterms 2010» y *«The presented invoice did not include this trade term»*: *«Accordingly, this
+   * constitutes a discrepancy»*. El párrafo C8 (a) que la Opinión transcribe —«When a trade term is
+   * stated as part of the goods description in the credit, an invoice is to indicate that trade
+   * term»— no depende de que el crédito nombre la versión, así que la falta se concluye acá y no en
+   * `isbp-c8`, que corre solo con versión. Sin la marca la regla sigue sin emitirse: un campo vacío no
+   * es una factura sin término.
+   */
+  if (delCreditoIncoterm && faltaElTermino) {
+    out.push(
+      regla(
+        "ucp-18c-incoterm",
+        "UCP 600 18c",
+        "El término de entrega de la factura es el del crédito",
+        "DISCREPANCIA",
+        `quien examinó indicó que la factura no trae ningún término de entrega, y el crédito pone ${delCreditoIncoterm} en la descripción de la mercadería: la factura tiene que repetirlo, así que la omisión es discrepancia (párrafo C8 de la ISBP, transcripto en la Opinión TA 873rev)`,
+      ),
+    );
+  } else if (delCreditoIncoterm && deLaFactura) {
     out.push(
       regla(
         "ucp-18c-incoterm",

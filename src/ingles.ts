@@ -2020,6 +2020,19 @@ const REEMPLAZOS: [RegExp, string][] = [
     /: el papel nombra más de un asegurador y la firma no indica por cuenta de quién\. Tienen que firmar todos, o uno por cuenta de los demás — y decir solo «leading insurer» no alcanza \(Opinión TA 759\)$/g,
     ": the document names more than one insurer and the signature does not state on whose behalf it is given. All of them must sign, or one on behalf of the others — and stating only «leading insurer» is not enough (ICC Opinion TA 759)",
   ],
+  /* el tercer estado en la factura: el comprador (DOCDEX 325) y el término de entrega (TA 873rev) */
+  [
+    /^quien examinó indicó que la factura no nombra a ningún comprador, y el crédito nombra a /g,
+    "the examiner stated that the invoice names no buyer, and the credit names ",
+  ],
+  [
+    /: la factura tiene que estar emitida a nombre del ordenante \(laudo DOCDEX 325\)$/g,
+    ": the invoice must be made out in the name of the applicant (DOCDEX Decision 325)",
+  ],
+  [
+    /^quien examinó indicó que la factura no trae ningún término de entrega, y el crédito pone ([A-Z]{3}) en la descripción de la mercadería: la factura tiene que repetirlo, así que la omisión es discrepancia \(párrafo C8 de la ISBP, transcripto en la Opinión TA 873rev\)$/g,
+    "the examiner stated that the invoice shows no trade term, and the credit states $1 in the goods description: the invoice must repeat it, so the omission is a discrepancy (ISBP paragraph C8, quoted in Opinion TA 873rev)",
+  ],
   /* TA 873rev: la factura sin ningún término de entrega */
   [
     /^el crédito pone el término de entrega en la descripción de la mercadería \(/g,
