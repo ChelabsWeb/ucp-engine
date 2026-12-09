@@ -108,6 +108,39 @@ describe("cuando la transferencia no se puede hacer, no se emite", () => {
   });
 });
 
+describe("lo que no se pudo leer tampoco se emite", () => {
+  /*
+   * Un vencimiento que no se entiende dejaba el 31D **fuera del mensaje** sin decir nada —`campo()`
+   * descarta lo vacío—, y un importe en blanco, el 32B. El mensaje salía igual, sin su fecha de
+   * vencimiento o sin su importe, que son dos campos obligatorios y las dos cosas que el segundo
+   * beneficiario mira primero.
+   */
+  it.each([
+    ["el vencimiento", { vencimiento: "250731" }, /expiry date/i],
+    ["el importe", { monto: null }, /amount/i],
+    ["el último embarque", { limiteEmbarque: "cuando se pueda" }, /latest shipment/i],
+    ["el plazo de presentación", { plazoPresentacion: "30" }, /presentation period/i],
+  ])("%s", (_nombre, cambio, esperado) => {
+    const m = mt720({ ...BASE, transferido: { ...BASE.transferido, ...cambio } });
+    expect(m.texto).toBe("");
+    expect(m.avisos.join(" ")).toMatch(esperado);
+    expect(m.avisos.join(" ")).toMatch(/could not be read/i);
+  });
+});
+
+describe("el 59, que es a quién se le avisa", () => {
+  it("sin segundo beneficiario el borrador sale, pero avisando que falta el campo", () => {
+    const m = mt720({ ...BASE, segundoBeneficiario: [] });
+    expect(m.texto).not.toContain(":59:");
+    expect(m.avisos.join(" ")).toMatch(/59/);
+    expect(m.avisos.join(" ")).toMatch(/second beneficiary/i);
+  });
+
+  it("y con él no se avisa nada de eso", () => {
+    expect(mt720(BASE).avisos.join(" ")).not.toMatch(/59/);
+  });
+});
+
 describe("el 41 y el 42, que es fácil confundir", () => {
   /*
    * El 41D es «disponible con… por…» y el 42D es el librado. La primera versión de este archivo

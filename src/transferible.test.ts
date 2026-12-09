@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SWIFT_CSU2025099, SWIFT_TRANSFERIBLE_DERIVADO } from "./fixtures";
+import { quedaEspanol, textoEnIngles } from "./ingles";
 import { parseMT700 } from "./swift-lc";
 import { revisarTransferencia, sePuedeTransferir } from "./transferible";
 import type { LcInfo } from "./types";
@@ -160,5 +161,69 @@ describe("el ejemplo derivado que usa la pantalla", () => {
     expect(p.lc.numero).toBe(ORIGINAL.numero);
     expect(p.lc.monto).toBe(ORIGINAL.monto);
     expect(p.lc.documentosExigidos).toEqual(ORIGINAL.documentosExigidos);
+  });
+});
+
+describe("lo que no se pudo leer no cuenta como reducido", () => {
+  /*
+   * Salió de recorrer la pantalla, no de leer el artículo. Las cuatro comparaciones del 38 (g) corren
+   * solo cuando **los dos** lados se leen, así que un transferido con el vencimiento escrito
+   * «250731» —que es como lo trae el propio mensaje SWIFT—, con el plazo «30» a secas o con el
+   * importe en blanco salía con «se puede emitir así: sí». Es el invariante de `saber-menos`
+   * aplicado a esta revisión: lo que no se lee puede hacer perder un hallazgo, nunca ganar un sí.
+   */
+  const revisar = (t: Partial<LcInfo>) => revisarTransferencia(ORIGINAL, { ...TRANSFERIDO, ...t });
+
+  it.each([
+    ["el importe", { monto: null }, "38g-importe-sin-leer"],
+    ["el vencimiento", { vencimiento: "250731" }, "38g-vencimiento-sin-leer"],
+    ["el vencimiento en blanco", { vencimiento: "" }, "38g-vencimiento-sin-leer"],
+    ["el último embarque", { limiteEmbarque: "cuando se pueda" }, "38g-embarque-sin-leer"],
+    ["el plazo de presentación", { plazoPresentacion: "30" }, "38g-presentacion-sin-leer"],
+  ])("%s que no se lee impide, y dice que no se leyó", (_nombre, cambio, id) => {
+    const o = revisar(cambio).find((x) => x.id === id);
+    expect(o?.gravedad).toBe("IMPIDE");
+    expect(o?.que).toMatch(/no se pudo leer/i);
+    expect(o?.fuente).toContain("38");
+  });
+
+  it("y no se dice dos veces: lo que no se leyó no sale además como agrandado", () => {
+    expect(revisar({ vencimiento: "250731" }).map((x) => x.id)).toEqual(["38g-vencimiento-sin-leer"]);
+  });
+
+  it("lo que el original tampoco trae no es un dato sin leer", () => {
+    // Un crédito sin 44C no fija último embarque: el transferido tampoco tiene por qué.
+    const sinEmbarque = { ...ORIGINAL, limiteEmbarque: "", plazoPresentacion: "" };
+    const r = revisarTransferencia(sinEmbarque, { ...sinEmbarque, monto: 41040 });
+    expect(r.filter((x) => x.id.endsWith("-sin-leer"))).toEqual([]);
+  });
+});
+
+describe("y en inglés no queda nada en castellano", () => {
+  /*
+   * Esta revisión no pasa por ningún escenario de `ingles.test.ts` y sus frases de «no se pudo
+   * leer» se arman con plantilla, que es justo lo que `ingles-cobertura` saltea. Sin este control
+   * quedaban sin red por los dos lados, y la pantalla de transferencia es de las que mira un banco
+   * de afuera.
+   */
+  it("ninguna observación de la revisión, las de «sin leer» incluidas", () => {
+    const todo = revisarTransferencia(
+      ORIGINAL,
+      {
+        ...ORIGINAL,
+        monto: null,
+        vencimiento: "250731",
+        limiteEmbarque: "cuando se pueda",
+        plazoPresentacion: "30",
+      },
+      { yaEsTransferido: true },
+    );
+    expect(todo.filter((x) => x.id.endsWith("-sin-leer"))).toHaveLength(4);
+    for (const o of todo) {
+      for (const texto of [textoEnIngles(o.que), textoEnIngles(o.porQue)]) {
+        expect(quedaEspanol(texto), `${o.id}: ${texto}`).toBeNull();
+      }
+      expect(textoEnIngles(o.que)).not.toBe(o.que);
+    }
   });
 });
