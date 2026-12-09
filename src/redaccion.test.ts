@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Observacion } from "./emision";
 import { revisarCredito } from "./emision";
 import { parseMT700, SWIFT_CSU2025099 } from "./index";
+import { quedaEspanol } from "./ingles";
 import { describirPropuesta, proponerRedaccion, redaccionesPara } from "./redaccion";
 
 /**
@@ -271,5 +272,51 @@ describe("sobre el crédito real del expediente", () => {
 
   it("un crédito sin observaciones no produce propuestas", () => {
     expect(redaccionesPara([])).toEqual([]);
+  });
+});
+
+/*
+ * La explicación en los dos idiomas (9-dic-2026).
+ *
+ * Con la mesa en castellano el «por qué» de cada propuesta salía en inglés. Ahora cada propuesta
+ * lleva `porQueEs` para la pantalla; el texto propuesto no se traduce —es redacción de un mensaje
+ * SWIFT— y lo que se pega afuera sigue en inglés.
+ *
+ * La lista de ids se lee del propio archivo: una propuesta nueva entra al control sin que nadie se
+ * acuerde de sumarla acá.
+ */
+describe("la explicación de cada propuesta, en los dos idiomas", () => {
+  /* `?raw` lo resuelve el bundler que corre los tests: el motor sigue sin tocar el sistema de
+     archivos. La firma de `import.meta.glob` la declara `ingles-cobertura.test.ts`. */
+  const FUENTES = import.meta.glob("./redaccion.ts", { query: "?raw", import: "default", eager: true });
+  const fuente = String((FUENTES as Record<string, unknown>)["./redaccion.ts"] ?? "");
+  const prefijos = [...fuente.matchAll(/id\.startsWith\("([^"]+)"\)/g)].map((m) => m[1] as string);
+  const propuestas = [...new Set(prefijos)].map((x) => proponerRedaccion(observacion(`${x}0`, "47A+1")));
+
+  it("el control ve todas las propuestas del archivo", () => {
+    expect(prefijos.length).toBeGreaterThanOrEqual(10);
+    expect(propuestas.every(Boolean)).toBe(true);
+  });
+
+  it("cada una trae su explicación en castellano, y no es la inglesa repetida", () => {
+    for (const pr of propuestas) {
+      expect(pr?.porQueEs.length, pr?.observacionId).toBeGreaterThan(40);
+      expect(pr?.porQueEs, pr?.observacionId).not.toBe(pr?.porQue);
+      /* palabras que solo aparecen sueltas en una frase inglesa: lo citado entre «» se saca antes */
+      const sinCitas = (pr?.porQueEs ?? "").replace(/«[^»]*»/g, "");
+      expect(sinCitas, pr?.observacionId).not.toMatch(/\b(the|with|which|must|because)\b/i);
+    }
+  });
+
+  it("la inglesa sigue en inglés: es la que viaja al banco emisor", () => {
+    for (const pr of propuestas) expect(quedaEspanol(pr?.porQue ?? ""), pr?.observacionId).toBeNull();
+  });
+
+  it("lo que se pega afuera no cambia de idioma", () => {
+    for (const pr of propuestas) {
+      const pegado = describirPropuesta(pr as NonNullable<typeof pr>);
+      expect(pegado).toContain(pr?.porQue);
+      expect(pegado).not.toContain(pr?.porQueEs);
+    }
   });
 });

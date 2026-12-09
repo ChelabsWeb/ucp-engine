@@ -21,6 +21,11 @@ import type { Observacion } from "./emision";
  * apertura o en un correo al banco emisor, y una explicación en español ahí no la lee nadie. Los
  * comentarios de este archivo siguen en español, como el resto del código.
  *
+ * **La explicación tiene además su versión en castellano (`porQueEs`), y es solo para la pantalla**
+ * (9-dic-2026). Con la mesa en castellano, el «por qué» salía en inglés en medio de una revisión
+ * escrita en castellano. El texto propuesto no se traduce nunca —es redacción de un mensaje SWIFT— y
+ * `describirPropuesta`, que arma lo que se pega afuera, sigue usando el inglés.
+ *
  * Y cada propuesta **cita el texto que reemplaza**. Sin eso, un crédito con cinco condiciones no
  * documentarias producía cinco propuestas idénticas y quien las leía no sabía a cuál correspondía
  * cada una.
@@ -37,8 +42,10 @@ export interface Propuesta {
   accion: "REEMPLAZAR" | "QUITAR" | "MOVER_A_46A" | "AGREGAR";
   /** el texto propuesto, con huecos `[…]` donde hace falta una decisión humana */
   texto: string;
-  /** por qué esta redacción y no otra */
+  /** por qué esta redacción y no otra — en inglés, que es como viaja al banco emisor */
   porQue: string;
+  /** lo mismo en castellano, para la pantalla de quien revisa con la mesa en ese idioma */
+  porQueEs: string;
   /** qué hay que decidir antes de usarla, si hay algo */
   decidir: string[];
 }
@@ -102,8 +109,9 @@ const p = (
   accion: Propuesta["accion"],
   texto: string,
   porQue: string,
+  porQueEs: string,
   original: string | null = null,
-): Propuesta => ({ observacionId, original, campo, accion, texto, porQue, decidir: huecos(texto) });
+): Propuesta => ({ observacionId, original, campo, accion, texto, porQue, porQueEs, decidir: huecos(texto) });
 
 /**
  * La propuesta para una observación, o `null` si no hay una redacción que la arregle.
@@ -129,6 +137,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
         "3) PACKING LIST IN [number] ORIGINAL(S).",
       ].join("\n"),
       "Article 2 defines a presentation as the delivery of documents, and article 14(a) has the bank examine those documents: with none required there is nothing to present and nothing to examine. These three are the minimum for a shipment of goods; any other the parties agreed on is added, numbered the same way.",
+      "El artículo 2 define la presentación como la entrega de documentos, y el 14 (a) hace que el banco examine esos documentos: si no se exige ninguno, no hay qué presentar ni qué examinar. Estos tres son el mínimo para un embarque de mercadería; cualquier otro que las partes hayan acordado se agrega, numerado igual.",
       original,
     );
   }
@@ -143,6 +152,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
         ? `… ISSUED BY [${habitual} — confirm the exact issuer with the applicant]`
         : "… ISSUED BY [name the issuer: e.g. the chamber of commerce of the country of origin, a named inspection company, the competent government authority of …]",
       "Article 3 strips «first class», «well known», «independent» and the like of any effect: with those words the document may be issued by anyone other than the beneficiary — the opposite of what was meant. Naming the issuer is the only thing that restricts it.",
+      "El artículo 3 deja sin efecto «first class», «well known», «independent» y expresiones parecidas: con esas palabras el documento lo puede emitir cualquiera que no sea el beneficiario, lo contrario de lo que se quiso. Nombrar al emisor es lo único que lo restringe.",
       original,
     );
   }
@@ -157,6 +167,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
         ? `… ISSUED AND SIGNED BY [${habitual}], NOT BY THE APPLICANT.`
         : "… ISSUED AND SIGNED BY [an independent third party: name the inspection company, surveyor or authority], NOT BY THE APPLICANT.",
       "ISBP 821, preliminary consideration vii warns against it, and article 2 is the reason: a credit is a definite undertaking of the issuing bank. A document the applicant issues or signs leaves the beneficiary's payment at the buyer's will — if he does not sign it, there is no complying presentation. A third party attests the same thing, and the undertaking stays with the bank.",
+      "La consideración preliminar vii de la ISBP 821 lo desaconseja, y el motivo es el artículo 2: un crédito es un compromiso firme del banco emisor. Un documento que emite o firma el ordenante deja el cobro del beneficiario a voluntad del comprador: si no lo firma, no hay presentación conforme. Un tercero acredita lo mismo, y el compromiso sigue siendo del banco.",
       original,
     );
   }
@@ -168,6 +179,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
       "REEMPLAZAR",
       "ALL DOCUMENTS MUST BE ISSUED BY [the beneficiary / a named party], EXCEPT [the transport document and the insurance document, which may be issued by the carrier and the insurer].",
       "ISBP 821 A19 and E4: phrases like «third party documents not acceptable» or «freight forwarder's B/L not acceptable» say nothing about how a document must be issued, so banks disregard them and the credit ends up without the restriction that was intended. Naming who issues what does work.",
+      "ISBP 821 A19 y E4: frases como «third party documents not acceptable» o «freight forwarder's B/L not acceptable» no dicen nada sobre cómo debe emitirse un documento, así que los bancos las descartan y el crédito queda sin la restricción que se buscaba. Nombrar quién emite cada cosa sí funciona.",
       original,
     );
   }
@@ -181,6 +193,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
       "MOVER_A_46A",
       "… ) A CERTIFICATE ISSUED BY [the party that can attest it] STATING THAT [restate the condition as a fact that party can certify].",
       "Article 14(h) is explicit: a condition no document evidences is deemed not stated. It is not that the bank overlooks it — it does not exist. To have effect it must say which paper evidences it, and that paper belongs in field 46A.",
+      "El artículo 14 (h) es explícito: una condición que ningún documento acredita se tiene por no puesta. No es que el banco la pase por alto: no existe. Para que tenga efecto tiene que decir qué papel la acredita, y ese papel va en el campo 46A.",
       original,
     );
   }
@@ -192,6 +205,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
       "QUITAR",
       "(remove from the credit; agree it separately with the correspondent bank)",
       "ISBP 821, preliminary consideration ix: an administrative instruction between banks — how to claim reimbursement, where to send the documents — is not something the beneficiary can comply with or fail, so failing it grounds no refusal. Inside the credit it only adds text someone will try to check.",
+      "Consideración preliminar ix de la ISBP 821: una instrucción administrativa entre bancos —cómo reclamar el reembolso, adónde mandar los documentos— no es algo que el beneficiario pueda cumplir o incumplir, así que no cumplirla no funda un rechazo. Dentro del crédito solo agrega texto que alguien va a intentar verificar.",
       original,
     );
   }
@@ -203,6 +217,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
       "MOVER_A_46A",
       "… ) A CERTIFICATE ISSUED BY [an independent third party] STATING THAT [restate what the applicant was to do or approve].",
       "Same ground as a document signed by the applicant — ISBP 821, preliminary consideration vii, and article 2. If payment depends on an act of the applicant, the credit stops being a commitment of the bank. Moving the same requirement to a third party's document keeps what was meant to be controlled without putting payment in the buyer's hands.",
+      "El mismo fundamento que un documento firmado por el ordenante: la consideración preliminar vii de la ISBP 821 y el artículo 2. Si el pago depende de un acto del ordenante, el crédito deja de ser un compromiso del banco. Pasar la misma exigencia al documento de un tercero conserva lo que se quería controlar sin dejar el pago en manos del comprador.",
       original,
     );
   }
@@ -216,6 +231,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
       "AGREGAR",
       "DOCUMENTS TO BE PRESENTED WITHIN [21] DAYS AFTER THE DATE OF SHIPMENT BUT WITHIN THE VALIDITY OF THE CREDIT.",
       "With field 48 empty the article 14(c) period applies: 21 calendar days after shipment. Writing it changes nothing in substance and spares the beneficiary having to know UCP 600 to know how long he has.",
+      "Con el campo 48 vacío rige el plazo del artículo 14 (c): 21 días corridos después del embarque. Escribirlo no cambia nada de fondo y le evita al beneficiario tener que conocer las UCP 600 para saber cuánto tiempo tiene.",
       original,
     );
   }
@@ -228,6 +244,7 @@ export function proponerRedaccion(o: Observacion, original: string | null = null
       "REEMPLAZAR",
       "[pick one port] — or, if more than one is genuinely acceptable: ANY OF [port], [port] AT BENEFICIARY'S OPTION",
       "A slash between two places admits either one and also both at once (ISBP A2), which is almost never what was meant. If more than one really is acceptable, it is better said in words.",
+      "Una barra entre dos lugares admite cualquiera de los dos y también los dos a la vez (ISBP A2), que casi nunca es lo que se quiso decir. Si de verdad se acepta más de uno, conviene decirlo con palabras.",
       original,
     );
   }
