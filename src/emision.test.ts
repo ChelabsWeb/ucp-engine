@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { revisarCredito } from "./emision";
 import { revisarEnmienda } from "./enmienda-vigencia";
 import { parseMT700, SWIFT_CSU2025099 } from "./index";
-import { observacionEnIngles, textoEnIngles } from "./ingles";
+import { observacionEnIngles, quedaEspanol, textoEnIngles } from "./ingles";
 
 /**
  * La revisión de un crédito antes de emitirlo.
@@ -1205,5 +1205,61 @@ describe("un aviso de la revisión del crédito sale entero en inglés", () => {
     const o = observacionEnIngles({ ...base, id: "emision-sin-plazo", que: "x" });
     expect(o.id).toBe("emision-sin-plazo");
     expect(o.gravedad).toBe("AVISO");
+  });
+});
+
+/*
+ * Las cinco reglas de la revisión que ningún crédito del banco de pruebas dispara (9-dic-2026).
+ *
+ * El control de corpus de la traducción (`hallazgos-en-ingles.test.ts`, en la aplicación) corre
+ * `revisarCredito` sobre los créditos de los casos, así que solo ve los avisos que esos créditos
+ * disparan. `ucp-11a`, `ucp-11b`, `ucp-13a`, `ucp-13b-iii` y `emision-forma` no disparan en ninguno:
+ * su inglés no lo miraba nadie, y dos de ellas son IMPIDE —lo primero que un banco lee—.
+ *
+ * Acá se dispara cada una a mano y se le pide lo mismo que el corpus les pide a las demás. La
+ * primera aserción de cada caso es que la regla **salió**: sin eso, un disparador que deje de
+ * funcionar convertiría el control en un test que pasa sin mirar nada.
+ */
+describe("el inglés de las reglas que ningún crédito del banco dispara", () => {
+  const con = (de: string | RegExp, a: string) => {
+    const swift = SWIFT_CSU2025099.replace(de, a);
+    if (swift === SWIFT_CSU2025099) throw new Error(`el reemplazo no tocó el mensaje: ${String(de)}`);
+    return swift;
+  };
+  const con53A = (instruccion: string) =>
+    con(
+      /( {5}78: Instr to Payg\/Accptg\/Negotg Bank\n)/,
+      `     53A: Reimbursing Bank - FI BIC\n          CITIUS33XXX\n$1          ${instruccion}\n`,
+    );
+  const DISPARADORES: [string, string][] = [
+    ["ucp-11b", con("FIN 710 Adv Third or Non Bank Doc Cred", "FIN 705 Pre-Advice of a Documentary Credit")],
+    [
+      "ucp-11a",
+      con(
+        "     72Z: Sender to Receiver Information\n          /ACK/",
+        "     72Z: Sender to Receiver Information\n          FULL DETAILS TO FOLLOW BY MAIL",
+      ),
+    ],
+    ["ucp-13a", con53A("0)PLEASE CLAIM REIMBURSEMENT FROM THE REIMBURSING BANK.")],
+    ["ucp-13b-iii", con53A("0)CLAIMS ON THE REIMBURSING BANK MUST BE ACCOMPANIED BY YOUR CERTIFICATE OF COMPLIANCE.")],
+    [
+      "emision-forma",
+      con(
+        /( {5}41D: Available With\.\.\.By\.\.\. - Name&Addr\n)[\s\S]*?(\n {5}42C:)/,
+        "$1          MERIDIAN BANK PLC$2",
+      ).replace(/ {5}42C: Drafts at\.\.\.\n[\s\S]*?(\n {5}42D:)/, "$1"),
+    ],
+  ];
+
+  it.each(DISPARADORES)("%s sale, y sale entera en inglés", (id, swift) => {
+    const o = revisarCredito(parseMT700(swift)!).find((x) => x.id === id);
+    expect(o, `la regla ${id} no salió: el disparador dejó de funcionar`).toBeDefined();
+    const en = observacionEnIngles(o!);
+    for (const texto of [en.que, en.donde, en.fuente, en.sugerencia]) {
+      expect(quedaEspanol(texto), `${id}: ${texto}`).toBeNull();
+      /* lo que `quedaEspanol` no ve, igual que en el control de corpus */
+      expect(texto, id).not.toMatch(/\b(campo|laudo|opinión)\b| y (?=[a-zñ])/i);
+    }
+    expect(en.que).not.toBe(o!.que);
   });
 });
