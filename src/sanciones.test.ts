@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { contextoDesdeSwift } from "./examen";
 import { DOCUMENTOS_CSU2025099, SWIFT_CSU2025099 } from "./fixtures";
+import { quedaEspanol, textoEnIngles } from "./ingles";
 import type { DocAnalizado } from "./presentacion";
 import {
   describirCoincidencia,
@@ -353,5 +354,23 @@ describe("las partes que faltaban", () => {
       docs: [{ tipo: "CERTIFICADO", campos: papel({ emisor: v("SGS URUGUAY LTDA") }) }],
     });
     expect(p.find((x) => x.rol === "EMISOR_CERTIFICADO")?.valor).toBe("SGS URUGUAY LTDA");
+  });
+});
+
+describe("de dónde salió cada parte, en inglés", () => {
+  /*
+   * El origen queda guardado en la corrida como el motor lo escribe, y el registro lo muestra. Con
+   * la mesa en inglés salía «read from campo 52A del crédito». Lo que viene de un documento lleva el
+   * nombre del archivo o el tipo, que no es prosa: eso lo nombra la pantalla.
+   */
+  it("los campos del crédito se nombran en inglés, con su número intacto", () => {
+    const delCredito = PARTES.filter((p) => /^campo /.test(p.origen));
+    expect(delCredito.length).toBeGreaterThanOrEqual(5);
+    for (const p of delCredito) {
+      const en = textoEnIngles(p.origen);
+      expect(en, p.origen).toMatch(/^field \w+ of the credit$/);
+      expect(en).toContain(p.origen.split(" ")[1]);
+      expect(quedaEspanol(en), en).toBeNull();
+    }
   });
 });

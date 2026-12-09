@@ -1052,6 +1052,21 @@ const REEMPLAZOS: [RegExp, string][] = [
     / más de lo que puede cobrar contra el primero, y esa diferencia es suya$/g,
     " more than it can collect under the first credit, and that difference is its own",
   ],
+  // ── el screening de sanciones: de dónde salió la parte y qué jurisdicción nombra ──
+  // El origen queda guardado en la corrida tal como el motor lo escribió, así que se traduce al
+  // mostrarlo. Salía «read from campo 52A del crédito» en el registro de un banco de afuera.
+  [/^campo (\w+) del crédito$/g, "field $1 of the credit"],
+  [/^Corea del Norte$/g, "North Korea"],
+  [/^Irán$/g, "Iran"],
+  [/^Siria$/g, "Syria"],
+  [/^Crimea y los territorios ocupados de Ucrania$/g, "Crimea and the occupied territories of Ukraine"],
+  [/^Rusia$/g, "Russia"],
+  [/^Bielorrusia$/g, "Belarus"],
+  [/^OFAC DPRK \/ ONU 1718$/g, "OFAC DPRK / UN 1718"],
+  [
+    /^OFAC Russia \/ topes de precio y prohibiciones sectoriales$/g,
+    "OFAC Russia / price caps and sectoral prohibitions",
+  ],
   // ── el crédito transferido (UCP 600 art. 38) ──
   [
     /^el crédito se declara transferible \(UCP 600 art\. 38 b\)$/g,

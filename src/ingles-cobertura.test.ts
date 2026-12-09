@@ -75,8 +75,10 @@ const NO_LE_HABLAN_AL_EXAMINADOR: Record<string, string> = {
   "lc.ts": "cálculos sobre el crédito, sin texto para el examinador",
   "isbp.ts": "compara y ablanda; el texto de los hallazgos es del módulo que los crea",
   "blindaje.ts": "los motivos de inyección acompañan al documento y se traducen en la pantalla",
-  "sanciones.ts": "las coincidencias llevan el nombre de la lista, que no se traduce",
-  "jurisdicciones.ts": "nombres de jurisdicciones y programas, que no se traducen",
+  "sanciones.ts":
+    "las coincidencias llevan el nombre de la lista, que no se traduce; el origen de cada parte se controla en sanciones.test.ts",
+  "jurisdicciones.ts":
+    "nombres de jurisdicciones y programas: su inglés se controla en jurisdicciones.test.ts, uno por uno",
   "revision-sanciones.ts": "motivos de revisión, que la pantalla arma",
   "enmiendas.ts": "parsea el 707; el texto del artículo 10 está en enmienda-vigencia.ts",
   "swift-lc.ts": "parsea el mensaje",

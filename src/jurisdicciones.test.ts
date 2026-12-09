@@ -7,6 +7,7 @@ import {
   SWIFT_CSU2025099,
   type TipoDocExterno,
 } from "./index";
+import { quedaEspanol, textoEnIngles } from "./ingles";
 import { describirAlerta, JURISDICCIONES, screenearJurisdicciones } from "./jurisdicciones";
 import { type ListaSanciones, type ParteScreenear, partesAScreenear, screenear } from "./sanciones";
 
@@ -102,5 +103,33 @@ describe("el control que sí le corresponde a un puerto: en qué jurisdicción e
     expect(JURISDICCIONES.every((j) => j.programa.length > 0 && j.terminos.length > 0)).toBe(true);
     // Los términos van en mayúsculas, que es como llegan de un documento de embarque.
     expect(JURISDICCIONES.every((j) => j.terminos.every((t) => t === t.toUpperCase()))).toBe(true);
+  });
+});
+
+describe("en inglés, la jurisdicción y su programa", () => {
+  /*
+   * `ingles-cobertura` excluye este archivo —son nombres—, y la exclusión decía «no se traducen».
+   * Pero están escritos en castellano y la pantalla los muestra: el registro de un banco de afuera
+   * decía «names IRAN · Irán · OFAC Iran». La lista de abajo es a mano a propósito: una jurisdicción
+   * nueva sin su nombre en inglés la deja incompleta y el test lo dice.
+   */
+  const EN_INGLES: Record<string, string> = {
+    "Corea del Norte": "North Korea",
+    Irán: "Iran",
+    Cuba: "Cuba",
+    Siria: "Syria",
+    "Crimea y los territorios ocupados de Ucrania": "Crimea and the occupied territories of Ukraine",
+    Rusia: "Russia",
+    Bielorrusia: "Belarus",
+    Venezuela: "Venezuela",
+    Myanmar: "Myanmar",
+  };
+
+  it.each(JURISDICCIONES.map((j) => [j.nombre, j] as const))("%s", (_nombre, j) => {
+    expect(EN_INGLES[j.nombre], `falta el inglés de «${j.nombre}»`).toBeDefined();
+    expect(textoEnIngles(j.nombre)).toBe(EN_INGLES[j.nombre]);
+    const programa = textoEnIngles(j.programa);
+    expect(quedaEspanol(programa), programa).toBeNull();
+    expect(programa).not.toMatch(/\bONU\b|topes|prohibiciones/);
   });
 });
