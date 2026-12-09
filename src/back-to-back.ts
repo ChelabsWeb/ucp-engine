@@ -68,8 +68,23 @@ export function revisarBackToBack(
    * falta depende de cada operación y el motor no lo inventa: lo que sí puede decir es que con cero
    * no alcanza.
    */
+  /*
+   * Lo que el crédito recibido fija y en el que se emite no se pudo leer.
+   *
+   * Cada comparación de abajo corre solo si los dos lados se leen. Un vencimiento que no se
+   * entendió dejaba la lista vacía, y una lista vacía acá se lee «el banco queda cubierto» — sin
+   * haber comparado nada. No se afirma cobertura sobre un dato que no se leyó.
+   */
+  const sinLeer = (id: string, que: string) =>
+    descubierto(
+      `${id}-sin-leer`,
+      que,
+      "el crédito recibido lo fija y sin leerlo no se puede afirmar que el banco queda cubierto: hay que escribirlo de forma que se entienda",
+    );
+
   const vRecibido = parseFecha(recibido.vencimiento ?? "");
   const vEmitir = parseFecha(aEmitir.vencimiento ?? "");
+  if (vRecibido && !vEmitir) sinLeer("btb-vencimiento", "No se pudo leer el vencimiento del crédito que se emite");
   if (vRecibido && vEmitir && vEmitir.getTime() >= vRecibido.getTime()) {
     const mismoDia = vEmitir.getTime() === vRecibido.getTime();
     descubierto(
@@ -83,6 +98,7 @@ export function revisarBackToBack(
 
   const eRecibido = parseFecha(recibido.limiteEmbarque ?? "");
   const eEmitir = parseFecha(aEmitir.limiteEmbarque ?? "");
+  if (eRecibido && !eEmitir) sinLeer("btb-embarque", "No se pudo leer el último embarque del crédito que se emite");
   if (eRecibido && eEmitir && eEmitir.getTime() > eRecibido.getTime()) {
     descubierto(
       "btb-embarque",
@@ -93,6 +109,8 @@ export function revisarBackToBack(
 
   const pRecibido = diasPresentacion(recibido.plazoPresentacion);
   const pEmitir = diasPresentacion(aEmitir.plazoPresentacion);
+  if (pRecibido != null && pEmitir == null)
+    sinLeer("btb-presentacion", "No se pudo leer el plazo de presentación del crédito que se emite");
   if (pRecibido != null && pEmitir != null && pEmitir > pRecibido) {
     descubierto(
       "btb-presentacion",
@@ -101,6 +119,8 @@ export function revisarBackToBack(
     );
   }
 
+  if (recibido.monto != null && aEmitir.monto == null)
+    sinLeer("btb-importe", "No se pudo leer el importe del crédito que se emite");
   if (recibido.monto != null && aEmitir.monto != null && aEmitir.monto > recibido.monto) {
     const diferencia = aEmitir.monto - recibido.monto;
     descubierto(

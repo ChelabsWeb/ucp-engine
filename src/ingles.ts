@@ -737,6 +737,23 @@ const REEMPLAZOS: [RegExp, string][] = [
     "the documents comply with the original credit but not with the amendment, so they do not accept it",
   ],
   // ── el back-to-back (`back-to-back.ts`): práctica bancaria, no un artículo ──
+  [/^No se pudo leer el importe del crédito que se emite$/g, "The amount of the credit to be issued could not be read"],
+  [
+    /^No se pudo leer el vencimiento del crédito que se emite$/g,
+    "The expiry date of the credit to be issued could not be read",
+  ],
+  [
+    /^No se pudo leer el último embarque del crédito que se emite$/g,
+    "The latest shipment date of the credit to be issued could not be read",
+  ],
+  [
+    /^No se pudo leer el plazo de presentación del crédito que se emite$/g,
+    "The period for presentation of the credit to be issued could not be read",
+  ],
+  [
+    /^el crédito recibido lo fija y sin leerlo no se puede afirmar que el banco queda cubierto: hay que escribirlo de forma que se entienda$/g,
+    "the credit received fixes it, and without reading it the bank cannot be said to be covered: it has to be written in a form that can be read",
+  ],
   [/^Los dos créditos vencen el mismo día$/g, "Both credits expire on the same day"],
   [
     /^El crédito que se emite vence después del crédito recibido$/g,
@@ -1043,6 +1060,23 @@ const REEMPLAZOS: [RegExp, string][] = [
   [
     /^el crédito no se declara transferible: solo lo es el que lo dice expresamente \(UCP 600 art\. 38 b\)$/g,
     "the credit does not state that it is transferable: only a credit that says so expressly is (UCP 600 art. 38 b)",
+  ],
+  [/^No se pudo leer el importe del crédito transferido$/g, "The amount of the transferred credit could not be read"],
+  [
+    /^No se pudo leer el vencimiento del crédito transferido$/g,
+    "The expiry date of the transferred credit could not be read",
+  ],
+  [
+    /^No se pudo leer el último embarque del crédito transferido$/g,
+    "The latest shipment date of the transferred credit could not be read",
+  ],
+  [
+    /^No se pudo leer el plazo de presentación del crédito transferido$/g,
+    "The period for presentation of the transferred credit could not be read",
+  ],
+  [
+    /^el original lo fija y sin leerlo no se puede afirmar que el transferido solo lo reduce: hay que escribirlo de forma que se entienda$/g,
+    "the original fixes it, and without reading it the transferred credit cannot be said to only reduce it: it has to be written in a form that can be read",
   ],
   [
     /^El importe del crédito transferido es mayor que el del original$/g,

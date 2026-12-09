@@ -80,6 +80,25 @@ export function revisarTransferencia(
 
   /* ── las cinco que solo pueden ir para abajo (38 g) ── */
 
+  /*
+   * Lo que el original fija y en el transferido no se pudo leer.
+   *
+   * Las cuatro comparaciones de abajo corren solo cuando los dos lados se leen, así que un dato del
+   * transferido que no se entendió —un vencimiento escrito «250731», un plazo «30» a secas, un
+   * importe en blanco— pasaba en silencio y la revisión terminaba en «se puede emitir». El silencio
+   * no se cuenta como conforme: si el original fija el dato y el transferido no lo deja leer, no hay
+   * forma de afirmar que solo se redujo.
+   */
+  const sinLeer = (id: string, que: string) =>
+    impide(
+      `${id}-sin-leer`,
+      que,
+      "UCP 600 38g",
+      "el original lo fija y sin leerlo no se puede afirmar que el transferido solo lo reduce: hay que escribirlo de forma que se entienda",
+    );
+
+  if (original.monto != null && transferido.monto == null)
+    sinLeer("38g-importe", "No se pudo leer el importe del crédito transferido");
   if (original.monto != null && transferido.monto != null && transferido.monto > original.monto) {
     impide(
       "38g-importe",
@@ -92,6 +111,7 @@ export function revisarTransferencia(
   const fecha = (s: string | null | undefined) => parseFecha(s ?? "");
   const vOriginal = fecha(original.vencimiento);
   const vTransferido = fecha(transferido.vencimiento);
+  if (vOriginal && !vTransferido) sinLeer("38g-vencimiento", "No se pudo leer el vencimiento del crédito transferido");
   if (vOriginal && vTransferido && vTransferido.getTime() > vOriginal.getTime()) {
     impide(
       "38g-vencimiento",
@@ -103,6 +123,7 @@ export function revisarTransferencia(
 
   const eOriginal = fecha(original.limiteEmbarque);
   const eTransferido = fecha(transferido.limiteEmbarque);
+  if (eOriginal && !eTransferido) sinLeer("38g-embarque", "No se pudo leer el último embarque del crédito transferido");
   if (eOriginal && eTransferido && eTransferido.getTime() > eOriginal.getTime()) {
     impide(
       "38g-embarque",
@@ -114,6 +135,8 @@ export function revisarTransferencia(
 
   const pOriginal = diasPresentacion(original.plazoPresentacion);
   const pTransferido = diasPresentacion(transferido.plazoPresentacion);
+  if (pOriginal != null && pTransferido == null)
+    sinLeer("38g-presentacion", "No se pudo leer el plazo de presentación del crédito transferido");
   if (pOriginal != null && pTransferido != null && pTransferido > pOriginal) {
     impide(
       "38g-presentacion",

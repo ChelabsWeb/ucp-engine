@@ -93,6 +93,19 @@ export function mt720(d: DatosMT720): MensajeMT720 {
    * y lo que sale es lo que compromete.
    */
   const impedimentos: string[] = [];
+  /*
+   * Y lo que el original fija y en el transferido no se pudo leer.
+   *
+   * Un vencimiento que no se entiende dejaba el 31D fuera del mensaje sin decir nada —`campo()`
+   * descarta lo vacío—, y un importe en blanco, el 32B. No es un campo de menos: son los dos que
+   * el segundo beneficiario mira primero, y un mensaje que no los trae no reduce lo que el 38 (g)
+   * deja reducir, lo borra.
+   */
+  const sinLeer = (nombre: string, escrito: string | null | undefined) =>
+    impedimentos.push(
+      `the transferred ${nombre}${escrito?.trim() ? ` ("${escrito.trim()}")` : ""} could not be read: the original credit fixes it, so the transferred credit has to state it`,
+    );
+  if (d.original.monto != null && d.transferido.monto == null) sinLeer("amount", null);
   if (d.original.monto != null && d.transferido.monto != null && d.transferido.monto > d.original.monto) {
     impedimentos.push(
       `the transferred amount (${d.transferido.monto}) is higher than the original (${d.original.monto}): under article 38 (g) it may only be reduced, never increased`,
@@ -101,6 +114,7 @@ export function mt720(d: DatosMT720): MensajeMT720 {
   const fechaMayor = (campo: "vencimiento" | "limiteEmbarque", nombre: string) => {
     const a = parseFecha(d.original[campo]);
     const b = parseFecha(d.transferido[campo]);
+    if (a && !b) sinLeer(nombre, d.transferido[campo]);
     if (a && b && b.getTime() > a.getTime()) {
       impedimentos.push(
         `the transferred ${nombre} (${d.transferido[campo]}) is later than the original (${d.original[campo]}): under article 38 (g) it may only be brought forward`,
@@ -111,6 +125,7 @@ export function mt720(d: DatosMT720): MensajeMT720 {
   fechaMayor("limiteEmbarque", "latest shipment date");
   const p1 = diasPresentacion(d.original.plazoPresentacion);
   const p2 = diasPresentacion(d.transferido.plazoPresentacion);
+  if (p1 != null && p2 == null) sinLeer("presentation period", d.transferido.plazoPresentacion);
   if (p1 != null && p2 != null && p2 > p1) {
     impedimentos.push(
       `the transferred presentation period (${p2} days) is longer than the original (${p1}): under article 38 (g) it may only be shortened`,
@@ -170,6 +185,15 @@ export function mt720(d: DatosMT720): MensajeMT720 {
   // en un 720 el 50 es el primer beneficiario, no el ordenante
   campo("50", d.primerBeneficiario.flatMap((x) => envolver(limpiar(x), MAX_LINEA)).slice(0, 4));
   campo("59", d.segundoBeneficiario.flatMap((x) => envolver(limpiar(x), MAX_LINEA)).slice(0, 4));
+  /*
+   * Sin el 59 el borrador sale igual, como sin el 41, y por el mismo motivo se avisa: es un campo
+   * obligatorio, y además es a quién se le está avisando el crédito. Salía sin él y sin una palabra.
+   */
+  if (!d.segundoBeneficiario.some((x) => x.trim())) {
+    avisos.push(
+      "Field 59 (second beneficiary) was left out because it was not given: a transfer message has to name the second beneficiary it is advised to.",
+    );
+  }
   if (d.transferido.monto != null && d.transferido.moneda) {
     campo("32B", [`${d.transferido.moneda.toUpperCase().slice(0, 3)}${importeSwift(d.transferido.monto)}`]);
   }

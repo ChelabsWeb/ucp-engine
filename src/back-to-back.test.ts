@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { revisarBackToBack } from "./back-to-back";
 import { SWIFT_CSU2025099 } from "./fixtures";
+import { quedaEspanol, textoEnIngles } from "./ingles";
 import { parseMT700 } from "./swift-lc";
 import type { LcInfo } from "./types";
 
@@ -122,6 +123,44 @@ describe("cada descalce dice de quién es el problema", () => {
     // una regla que no tiene sería lo peor que este motor puede hacer.
     for (const d of revisar({ monto: 60000, moneda: "EUR", vencimiento: "15-jul-25" })) {
       expect(d.fuente).not.toMatch(/UCP 600 3[0-9]|UCP 600 38/);
+    }
+  });
+});
+
+describe("lo que no se pudo leer no cuenta como cubierto", () => {
+  /*
+   * El mismo hueco que en la transferencia, y acá cuesta más: «el banco queda cubierto: sí» es la
+   * afirmación entera de esta revisión. Cada comparación corre solo si los dos lados se leen, así
+   * que un vencimiento que no se entendió dejaba al banco «cubierto» sin haber comparado nada.
+   */
+  it.each([
+    ["el importe", { monto: null }, "btb-importe-sin-leer"],
+    ["el vencimiento", { vencimiento: "250731" }, "btb-vencimiento-sin-leer"],
+    ["el último embarque", { limiteEmbarque: "" }, "btb-embarque-sin-leer"],
+    ["el plazo de presentación", { plazoPresentacion: "30" }, "btb-presentacion-sin-leer"],
+  ])("%s que no se lee deja al banco sin poder decir que está cubierto", (_nombre, cambio, id) => {
+    const d = revisar(cambio).find((x) => x.id === id);
+    expect(d?.riesgo).toBe("DESCUBIERTO");
+    expect(d?.que).toMatch(/no se pudo leer/i);
+    expect(d?.fuente).toBe("Práctica bancaria");
+  });
+
+  it("lo que el crédito recibido tampoco trae no es un dato sin leer", () => {
+    const sin = { ...RECIBIDO, limiteEmbarque: "", plazoPresentacion: "" };
+    const r = revisarBackToBack(sin, { ...sin, monto: 41040, vencimiento: "10-jun-25" });
+    expect(r.filter((x) => x.id.endsWith("-sin-leer"))).toEqual([]);
+  });
+});
+
+describe("y en inglés no queda nada en castellano", () => {
+  it("ningún descalce, los de «sin leer» incluidos", () => {
+    const todo = revisar({ monto: null, vencimiento: "250731", limiteEmbarque: "", plazoPresentacion: "30" });
+    expect(todo.filter((x) => x.id.endsWith("-sin-leer"))).toHaveLength(4);
+    for (const d of todo) {
+      for (const texto of [textoEnIngles(d.que), textoEnIngles(d.porQue)]) {
+        expect(quedaEspanol(texto), `${d.id}: ${texto}`).toBeNull();
+      }
+      expect(textoEnIngles(d.que)).not.toBe(d.que);
     }
   });
 });
