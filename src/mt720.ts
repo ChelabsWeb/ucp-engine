@@ -1,5 +1,6 @@
 import { parseFecha } from "./fechas";
 import { diasPresentacion } from "./lc";
+import type { LcSwift } from "./swift-lc";
 import { aJuegoSwift, envolver, importeSwift, yymmdd } from "./swift-salida";
 import { sePuedeTransferir } from "./transferible";
 import type { LcInfo } from "./types";
@@ -26,13 +27,43 @@ import type { LcInfo } from "./types";
  * Y el campo 21 es el número del **crédito original**: es el crédito que se está transfiriendo, y es
  * con ese número que el segundo beneficiario y su banco van a poder rastrearlo.
  *
+ * ── Lo que viaja sin tocar ──────────────────────────────────────────────────────────────────────
+ * El 38 (g) dice que el crédito transferido «debe reflejar con exactitud los términos y condiciones
+ * del crédito», y enumera lo único que se puede reducir. Todo lo demás —las reglas (40E), la
+ * tolerancia (39A), los parciales y el transbordo (43P, 43T), de dónde a dónde (44A, 44E, 44F, 44B),
+ * la mercadería (45A), los gastos (71D), la confirmación (49) y el lugar donde vence (31D)— se copia
+ * del mensaje del emisor. Este archivo armaba el 720 sin nada de eso: el segundo beneficiario recibía
+ * un crédito que no decía qué embarcar ni a dónde. El formato de cada uno es el del propio mensaje
+ * del emisor, que es de donde sale el dato; por eso entran estos y no otros.
+ *
+ * **El 78 queda afuera a propósito.** Son las instrucciones del emisor al banco designado —a dónde
+ * despachar los documentos—, y la presentación del segundo beneficiario se hace al banco
+ * transferente (38 k): copiarlas le diría que mande los papeles al emisor.
+ *
  * ── Lo que no se escribe ────────────────────────────────────────────────────────────────────────
  * Los campos cuyo contenido no se pudo verificar contra fuente pública no se inventan. El 720 admite
- * más campos que los que se arman acá —39B y 39C para importes adicionales, 44D para un período de
+ * más campos que los que se arman acá —39C para importes adicionales, 44D para un período de
  * embarque, 71B para los gastos del transferente— y esos quedan afuera hasta poder comprobar su
  * formato: un mensaje con un campo mal armado rebota en la red, y uno con un campo plausible pero
  * equivocado es peor, porque llega.
  */
+
+/** Lo que el 38 (g) no deja cambiar: sale del mensaje del emisor (`parseMT700(...).extra`) y se copia. */
+export type TerminosDelOriginal = Pick<
+  LcSwift["extra"],
+  | "reglas"
+  | "lugarVencimiento"
+  | "toleranciaImporte"
+  | "parciales"
+  | "transbordo"
+  | "lugarRecepcion"
+  | "puertoCarga"
+  | "puertoDescarga"
+  | "lugarDestinoFinal"
+  | "bienes"
+  | "cargos"
+  | "confirmacion"
+>;
 
 export interface DatosMT720 {
   /** campo 20: la referencia del banco transferente */
@@ -41,6 +72,8 @@ export interface DatosMT720 {
   original: LcInfo;
   /** el crédito como se transfiere: solo con lo que el 38 (g) deja reducir */
   transferido: LcInfo;
+  /** los términos que viajan tal cual: `extra` del crédito leído */
+  terminos: TerminosDelOriginal;
   /** campo 40B del original: lo único que hace transferible a un crédito (38 b) */
   formaDelCredito: string | null;
   /** campo 50 en un 720: quien pide la transferencia */
@@ -68,6 +101,8 @@ export interface MensajeMT720 {
 }
 
 const MAX_LINEA = 35;
+/** el ancho de los campos de texto largo (45A, 46A, 47A): el mensaje del emisor trae renglones de más de 60 */
+const MAX_NARRATIVA = 65;
 
 export function mt720(d: DatosMT720): MensajeMT720 {
   const avisos: string[] = [];
@@ -161,9 +196,19 @@ export function mt720(d: DatosMT720): MensajeMT720 {
   const deLista = (tag: string, items: string[] | null | undefined, maxLineas = 50) => {
     if (!items?.length) return;
     // cada ítem conserva su numeración, que es la que citan los hallazgos («46A+2»)
-    const lineas = items.flatMap((x, i) => envolver(limpiar(`+${i + 1}) ${x}`), MAX_LINEA));
+    const lineas = items.flatMap((x, i) => envolver(limpiar(`+${i + 1}) ${x}`), MAX_NARRATIVA));
     campo(tag, lineas.slice(0, maxLineas));
   };
+  /** un campo de un solo renglón que se copia del original */
+  const deRenglon = (tag: string, valor: string | null | undefined, ancho = MAX_NARRATIVA) => {
+    if (!valor?.trim()) return;
+    campo(tag, [limpiar(valor).slice(0, ancho)]);
+  };
+  const faltaObligatorio = (tag: string, nombre: string) =>
+    avisos.push(
+      `Field ${tag} (${nombre}) was left out because the original credit as read does not state it: it is a mandatory field of the transfer message, so complete it before sending.`,
+    );
+  const t = d.terminos;
   const fechaSwift = (v: string) => {
     const f = parseFecha(v);
     return f ? yymmdd(f) : "";
@@ -175,12 +220,28 @@ export function mt720(d: DatosMT720): MensajeMT720 {
   }
 
   campo("27", ["1/1"]);
-  campo("40B", envolver(limpiar(d.formaDelCredito ?? ""), MAX_LINEA).slice(0, 2));
+  /*
+   * El 40B son dos renglones —la forma, y si quien avisa agrega su confirmación— y el crédito leído
+   * los trae pegados. Envuelto a lo ancho salía «IRREVOCABLE TRANSFERABLE WITHOUT» y abajo «OUR
+   * CONFIRMATION». Se vio leyendo el mensaje armado.
+   */
+  campo(
+    "40B",
+    limpiar(d.formaDelCredito ?? "")
+      .split(/\s+(?=(?:WITHOUT|ADDING)\s+OUR\s+CONFIRMATION\b)/i)
+      .flatMap((x) => envolver(x, MAX_LINEA))
+      .slice(0, 2),
+  );
   campo("20", [ref]);
   // el 21 es el crédito que se transfiere: con ese número lo rastrean el segundo beneficiario y su banco
   campo("21", [limpiar(d.original.numero).slice(0, 16)]);
   campo("31C", [yymmdd(d.fecha)]);
-  campo("31D", [fechaSwift(d.transferido.vencimiento)]);
+  if (t.reglas?.trim()) deRenglon("40E", t.reglas, MAX_LINEA);
+  else faltaObligatorio("40E", "applicable rules");
+  // la fecha es la del transferido, que se puede adelantar; el lugar no está entre lo que el 38 (g) deja cambiar
+  const lugar = limpiar(t.lugarVencimiento ?? "").slice(0, 29);
+  const vence = fechaSwift(d.transferido.vencimiento);
+  campo("31D", [vence && lugar ? `${vence} ${lugar}` : vence]);
   deTexto("52D", d.original.bancoEmisor, 4);
   // en un 720 el 50 es el primer beneficiario, no el ordenante
   campo("50", d.primerBeneficiario.flatMap((x) => envolver(limpiar(x), MAX_LINEA)).slice(0, 4));
@@ -197,6 +258,9 @@ export function mt720(d: DatosMT720): MensajeMT720 {
   if (d.transferido.monto != null && d.transferido.moneda) {
     campo("32B", [`${d.transferido.moneda.toUpperCase().slice(0, 3)}${importeSwift(d.transferido.monto)}`]);
   }
+  // el 39A solo si tiene la forma del campo —«10/10»—: lo que no la tiene no se adivina
+  const t39 = /^(\d{1,2})\s*\/\s*(\d{1,2})$/.exec(t.toleranciaImporte?.trim() ?? "");
+  if (t39) campo("39A", [`${t39[1]}/${t39[2]}`]);
   /*
    * El 41 y el 42 no son lo mismo, y confundirlos cambia el mensaje.
    *
@@ -219,11 +283,50 @@ export function mt720(d: DatosMT720): MensajeMT720 {
   }
   deTexto("42C", d.transferido.giros, 2);
   deTexto("42D", d.transferido.librado, 4);
+  deRenglon("43P", t.parciales, MAX_LINEA);
+  deRenglon("43T", t.transbordo, MAX_LINEA);
+  deRenglon("44A", t.lugarRecepcion);
+  deRenglon("44E", t.puertoCarga);
+  deRenglon("44F", t.puertoDescarga);
+  deRenglon("44B", t.lugarDestinoFinal);
   campo("44C", [fechaSwift(d.transferido.limiteEmbarque)]);
+  if (t.bienes?.trim()) {
+    // cada ítem numerado en su renglón: el crédito leído los trae pegados
+    campo("45A", envolver(limpiar(t.bienes).replace(/\s+(?=\+\d+\))/g, "\n"), MAX_NARRATIVA).slice(0, 100));
+    /*
+     * El 38 (g) deja reducir el importe **y el precio unitario**, y el precio y la cantidad suelen
+     * estar escritos acá. Se copia —que es lo que el artículo pide— y se dice, porque «57 MTS» por
+     * menos plata es justo lo que el primer beneficiario quiso cambiar o lo que se le pasó.
+     */
+    if (d.original.monto != null && d.transferido.monto != null && d.transferido.monto < d.original.monto) {
+      avisos.push(
+        "Field 45A (description of goods) was copied from the original credit as it stands. The transferred amount is lower, so if the description states a quantity or a unit price, check that it still agrees before sending.",
+      );
+    }
+  }
   deLista("46A", d.transferido.documentosExigidos);
   deLista("47A", d.transferido.condicionesAdicionales);
   const dias = diasPresentacion(d.transferido.plazoPresentacion);
+  /*
+   * **Un 720 no tiene campo para el ordenante**: el 50 es el primer beneficiario. Un crédito que pide
+   * «NOTIFY APPLICANT AS PER FIELD 50» pasa, copiado, a decir que se notifique al primer beneficiario,
+   * y el que solo dice «applicant» deja al segundo sin saber quién es. El 38 (g) lo prevé: si el
+   * crédito exige el nombre del ordenante en un documento que no sea la factura, el transferido tiene
+   * que reflejarlo. El texto del emisor no se reescribe —es un borrador para revisar—; se avisa.
+   */
+  const nombraAlOrdenante = [
+    ...(d.transferido.documentosExigidos ?? []),
+    ...(d.transferido.condicionesAdicionales ?? []),
+  ].some((x) => /\bapplicant\b|\bfield\s*50\b/i.test(x));
+  if (nombraAlOrdenante) {
+    avisos.push(
+      "The documents required or the additional conditions refer to the applicant, and a transfer message has no applicant field: there, field 50 is the first beneficiary. Where the credit requires the applicant's name in a document other than the invoice, write the name and address out in 46A or 47A before sending (UCP 600 38 g).",
+    );
+  }
+  deTexto("71D", t.cargos, 6);
   if (dias != null) campo("48", [String(dias)]);
+  if (t.confirmacion?.trim()) deRenglon("49", t.confirmacion, MAX_LINEA);
+  else faltaObligatorio("49", "confirmation instructions");
   if (d.informacion?.length) campo("72Z", envolver(limpiar(d.informacion.join("\n")), MAX_LINEA).slice(0, 6));
 
   if (hubeQueCambiar) {

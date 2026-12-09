@@ -563,6 +563,18 @@ export interface LcSwift {
      */
     puertoDescarga?: string | null;
     lugarDestinoFinal?: string | null;
+    /**
+     * El origen **por el campo que lo nombra** —44E (puerto de carga) y 44A (lugar de recepción)— y el
+     * 39A **como vino**.
+     *
+     * `campos.puertoEmbarque` funde los dos primeros y `lc.tolerancia` se queda con el mayor de los dos
+     * números del 39A, que es lo que el examen necesita. El crédito transferido no examina: **copia**. Un
+     * «10/00» devuelto como «10/10», o un lugar de recepción escrito en el campo del puerto de carga, es
+     * un crédito distinto del que emitió el banco (38 g).
+     */
+    puertoCarga?: string | null;
+    lugarRecepcion?: string | null;
+    toleranciaImporte?: string | null;
   };
 }
 
@@ -789,6 +801,9 @@ export function parseMT700(textoSwift: string): LcSwift | null {
       infoAlDestinatario: [texto(cs, "72Z"), texto(cs, "72"), texto(cs, "79")].filter(Boolean).join(" ") || null,
       puertoDescarga: texto(cs, "44F") || null,
       lugarDestinoFinal: texto(cs, "44B") || null,
+      puertoCarga: texto(cs, "44E") || null,
+      lugarRecepcion: texto(cs, "44A") || null,
+      toleranciaImporte: texto(cs, "39A") || null,
     },
   };
 }
