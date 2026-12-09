@@ -21,7 +21,9 @@ const CTX: ContextoCredito = contextoDesdeSwift(swift);
 const campo = (valor: string, confianza = 0.95) => ({ valor, confianza });
 const vacio = { valor: "", confianza: 0 };
 
-function doc(over: Partial<Record<keyof CamposDoc, { valor: string; confianza: number }>>): CamposDoc {
+function doc(
+  over: Partial<Record<keyof CamposDoc, { valor: string; confianza: number; ausente?: boolean }>>,
+): CamposDoc {
   const base = {
     exportador: vacio,
     importador: vacio,
@@ -336,6 +338,37 @@ describe("factura — artículo 18", () => {
   it("no inventa reglas cuando el campo no se leyó: queda a verificar, nunca conforme", () => {
     const r = buscar([{ tipo: "FACTURA", campos: doc({}) }], "ucp-18a-ii");
     expect(r?.estado).toBe("ATENCION");
+  });
+
+  /*
+   * El tercer estado en el 18 (a) (ii): quien examina afirma que la factura no nombra a ningún
+   * comprador. Es el hecho del laudo DOCDEX 325 —el ordenante iba solo como notify party y la factura
+   * no estaba emitida a nombre de nadie—, que el panel declara discrepancia válida por unanimidad.
+   */
+  describe("18a-ii: el comprador marcado «no figura en el papel»", () => {
+    const AUSENTE = { valor: "", confianza: 0, ausente: true };
+
+    it("es discrepancia y nombra el laudo", () => {
+      const r = buscar([{ tipo: "FACTURA", campos: doc({ importador: AUSENTE }) }], "ucp-18a-ii");
+      expect(r?.estado).toBe("DISCREPANCIA");
+      expect(r?.evidencia).toContain("DOCDEX 325");
+      expect(r?.evidencia).toContain(CTX.aplicante ?? "¿?");
+      expect(quedaEspanol(textoEnIngles(r?.evidencia ?? "")), r?.evidencia).toBeNull();
+    });
+
+    it("lo leído manda sobre la marca", () => {
+      const r = buscar(
+        [{ tipo: "FACTURA", campos: doc({ importador: { valor: CTX.aplicante ?? "", confianza: 1, ausente: true } }) }],
+        "ucp-18a-ii",
+      );
+      expect(r?.estado).toBe("OK");
+    });
+
+    it("la pantalla la ofrece en la factura y no en el packing, que no tiene regla que la lea", () => {
+      expect(ofreceAusencia("FACTURA", "importador", doc({}))).toBe(true);
+      expect(ofreceAusencia("PACKING", "importador", doc({}))).toBe(false);
+      expect(ofreceAusencia("BL", "importador", doc({}))).toBe(false);
+    });
   });
 
   it("un campo leído con baja confianza se trata como no leído", () => {
@@ -4436,6 +4469,69 @@ describe("el término de entrega de la factura (TA 765rev)", () => {
 
   it("un FOB aéreo no se discute: el término es el del crédito y nada más", () => {
     expect(con("COMPUTER CHIPS, FOB SINGAPORE", "FOB SINGAPORE")?.estado).toBe("OK");
+  });
+
+  /*
+   * El tercer estado: quien examina afirma que la factura no trae ningún término de entrega. Es el
+   * hecho de la Opinión TA 873rev —«The presented invoice did not include this trade term […]
+   * Accordingly, this constitutes a discrepancy»— y el párrafo C8 (a) no depende de que el crédito
+   * nombre la versión: alcanza con que el término sea parte de la descripción del 45A.
+   */
+  describe("el término marcado «no figura en el papel»", () => {
+    const AUSENTE = { valor: "", confianza: 0, ausente: true };
+    const correr = (enElCredito: string, campos: Parameters<typeof doc>[0]) =>
+      reglasUCP({
+        lc: LC,
+        credito: { ...CTX, mercaderia: enElCredito, mercaderiaCompleta: enElCredito },
+        docs: [{ tipo: "FACTURA", campos: doc(campos) }],
+        hoy: HOY,
+      });
+    const termino = (enElCredito: string, campos: Parameters<typeof doc>[0]) =>
+      correr(enElCredito, campos).find((x) => x.id === "ucp-18c-incoterm");
+
+    it("es discrepancia aunque el crédito no nombre la versión", () => {
+      const r = termino("PIPEBURSTER PULLING UNIT, DAP PLACE B", { incoterm: AUSENTE });
+      expect(r?.estado).toBe("DISCREPANCIA");
+      expect(r?.evidencia).toContain("DAP");
+      expect(r?.evidencia).toContain("TA 873rev");
+      expect(quedaEspanol(textoEnIngles(r?.evidencia ?? "")), r?.evidencia).toBeNull();
+    });
+
+    it("y con la versión nombrada sale una sola vez: la regla de la versión se calla", () => {
+      const rs = correr("PIPEBURSTER PULLING UNIT, DAP PLACE B INCOTERMS 2010", {
+        incoterm: AUSENTE,
+        mercaderia: campo("T247 PIPEBURSTER PULLING UNIT"),
+      });
+      expect(rs.find((x) => x.id === "ucp-18c-incoterm")?.estado).toBe("DISCREPANCIA");
+      expect(rs.find((x) => x.id === "isbp-c8")).toBeUndefined();
+    });
+
+    it("lo leído manda sobre la marca: el término escrito en la descripción se compara", () => {
+      const r = termino("PIPEBURSTER PULLING UNIT, DAP PLACE B", {
+        incoterm: AUSENTE,
+        mercaderia: campo("PIPEBURSTER PULLING UNIT DAP PLACE B"),
+      });
+      expect(r?.estado).toBe("OK");
+    });
+
+    it("sin la marca, el campo vacío sigue sin rechazar", () => {
+      expect(termino("PIPEBURSTER PULLING UNIT, DAP PLACE B", { incoterm: campo("") })).toBeUndefined();
+      const rs = correr("PIPEBURSTER PULLING UNIT, DAP PLACE B INCOTERMS 2010", { incoterm: campo("") });
+      expect(rs.find((x) => x.id === "isbp-c8")?.estado).toBe("ATENCION");
+    });
+
+    it("si el crédito no nombra término, la marca no cambia nada", () => {
+      const con = correr("PIPEBURSTER PULLING UNIT", { incoterm: AUSENTE });
+      const sin = correr("PIPEBURSTER PULLING UNIT", { incoterm: campo("") });
+      expect(con.map((x) => `${x.id}:${x.estado}`)).toEqual(sin.map((x) => `${x.id}:${x.estado}`));
+    });
+
+    it("la pantalla la ofrece solo si el crédito pone un término en la descripción", () => {
+      expect(ofreceAusencia("FACTURA", "incoterm", doc({}), { mercaderia: "FISH MEAL CFR COLOMBO" })).toBe(true);
+      expect(ofreceAusencia("FACTURA", "incoterm", doc({}), { mercaderia: "FISH MEAL" })).toBe(false);
+      expect(ofreceAusencia("FACTURA", "incoterm", doc({}))).toBe(false);
+      expect(ofreceAusencia("PACKING", "incoterm", doc({}), { mercaderia: "FISH MEAL CFR COLOMBO" })).toBe(false);
+    });
   });
 });
 /**
