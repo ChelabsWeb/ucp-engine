@@ -324,6 +324,9 @@ const REEMPLAZOS: [RegExp, string][] = [
     "The $1-day presentation period does not fit before expiry if shipment is made on the latest shipment date",
   ],
   [/^campo (\d{2}[A-Z]?)$/g, "field $1"],
+  /* el lugar del aviso del 11 (b): ningún crédito del banco de pruebas es un pre-aviso, así que el
+     control de corpus no lo veía y salía en castellano justo en un IMPIDE */
+  [/^el mensaje es un (MT ?\d{3}.*)$/g, "the message is an $1"],
   [/^campos 48, 44C y 31D$/g, "fields 48, 44C and 31D"],
   /* ── el conocimiento marítimo pedido hacia un lugar de destino final (Opinión R 355) ── */
   [
